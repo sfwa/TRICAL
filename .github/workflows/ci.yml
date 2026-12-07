@@ -2,39 +2,27 @@ name: CI
 
 on:
   push:
+    branches: [master]
   pull_request:
 
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
-    name: ${{ matrix.compiler.cc }}, ${{ matrix.wide }} sums
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        compiler:
-          - { cc: gcc, cxx: g++ }
-          - { cc: clang, cxx: clang++ }
-        wide: [double, float]
-    env:
-      CC: ${{ matrix.compiler.cc }}
-      CXX: ${{ matrix.compiler.cxx }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install googletest
-        run: sudo apt-get update && sudo apt-get install -y libgtest-dev
-      - name: Configure
-        run: >
-          cmake -S . -B build
-          -DTRICAL_WIDE_TYPE=${{ matrix.wide }}
-          -DTRICAL_WARNINGS_AS_ERRORS=ON
-      - name: Build
-        run: cmake --build build --target TRICAL TRICALstatic unittest benchmark
-      - name: Test
-        run: ./build/test/unittest
+  qa:
+    uses: sfwa/qa/.github/workflows/embedded-qa.yml@v0.2.0
+    with:
+      manifest: .sfwa-qa.toml
+      coverage_configs: '["default", "wide-float"]'
 
   sanitizers:
-    name: assertions, address and undefined behaviour sanitizers
-    runs-on: ubuntu-latest
+    name: Assertions, address and undefined behaviour sanitizers
+    runs-on: ubuntu-24.04
     env:
       CC: gcc
       CXX: g++
@@ -46,22 +34,22 @@ jobs:
       - name: Install googletest
         run: sudo apt-get update && sudo apt-get install -y libgtest-dev
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DTRICAL_WARNINGS_AS_ERRORS=ON
       - name: Build
-        run: cmake --build build --target unittest
+        run: cmake --build build --target unittest test_target_baremetal
       - name: Test
-        run: ./build/test/unittest
+        run: ctest --test-dir build --output-on-failure
 
   python:
     name: Python module
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
       - name: Build the shared library
-        run: cmake -S . -B build && cmake --build build --target TRICAL
+        run: cmake -S . -B build -DTRICAL_BUILD_TESTS=OFF && cmake --build build --target TRICAL
       - name: Test
         run: python -m unittest discover python/test
         env:

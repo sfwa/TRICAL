@@ -34,6 +34,7 @@ SOFTWARE.
 Language bindings allocate instances as opaque buffers of this size, so make
 sure the structure never outgrows it unnoticed.
 */
+/* @implements REQ-API-002, CON-002 */
 typedef char _trical_instance_size_check[
     (sizeof(TRICAL_instance_t) <= 2048u) ? 1 : -1];
 
@@ -41,6 +42,7 @@ typedef char _trical_instance_size_check[
 True if `x` is neither infinite nor NaN. Works on the bit pattern, so that it
 cannot be optimised away by compilers told to assume finite arithmetic.
 */
+/* @implements REQ-EST-002 */
 static int _isfinite_f(float x) {
     uint32_t bits;
 
@@ -48,11 +50,13 @@ static int _isfinite_f(float x) {
     return (bits & 0x7f800000u) != 0x7f800000u;
 }
 
+/* @implements REQ-EST-002 */
 static int _isfinite3_f(const float v[3]) {
     return _isfinite_f(v[0]) && _isfinite_f(v[1]) && _isfinite_f(v[2]);
 }
 
 /* Squared distance between two points; may overflow to infinity. */
+/* @implements REQ-EST-002 */
 static float _distance2(const float a[3], const float b[3]) {
     const float dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
 
@@ -67,6 +71,7 @@ new run, as does one of another kind. Returns non-zero if the run has by now
 come from more than one place -- which a stuck or saturated sensor's does
 not.
 */
+/* @implements REQ-EST-007 */
 static int _run_extended(TRICAL_instance_t *instance,
 const float measurement[3], unsigned char kind) {
     const float range = TRICAL_RANGE * instance->priv.scale;
@@ -93,6 +98,7 @@ const float measurement[3], unsigned char kind) {
 }
 
 /* True if `measurement` belongs to cell `index`. */
+/* @implements REQ-EST-005 */
 static int _cell_contains(const TRICAL_instance_t *instance,
 unsigned int index, const float measurement[3]) {
     float distance2;
@@ -112,6 +118,7 @@ Makes the cell that `measurement` belongs to the current one: one of those
 visited recently if it is in one of them, or else a new cell, in place of
 the one visited longest ago.
 */
+/* @implements REQ-EST-005 */
 static void _cell_change(TRICAL_instance_t *instance,
 const float measurement[3]) {
     float centre[3];
@@ -145,6 +152,7 @@ adds it to the running sums, unless its cell has had its quota. Returns
 non-zero if it was added and is from a different cell from the measurement
 before.
 */
+/* @implements REQ-EST-006 */
 static int _measurement_use(TRICAL_instance_t *instance,
 const float measurement[3], const float reference_field[3], int in_cell) {
     const float scale = 1.0f / instance->priv.scale;
@@ -211,6 +219,7 @@ const float measurement[3], const float reference_field[3], int in_cell) {
 }
 
 /* True if the caller has written to `state` since TRICAL last did. */
+/* @implements REQ-EST-003 */
 static int _state_written(const TRICAL_instance_t *instance) {
     return memcmp(instance->state, instance->priv.published,
                   sizeof(instance->state)) != 0;
@@ -224,6 +233,7 @@ taking `instance` as a parameter.
 If called on an instance that has already been initialized, TRICAL_init will
 reset that instance to its default state.
 */
+/* @implements REQ-API-001, REQ-API-002 */
 void TRICAL_init(TRICAL_instance_t *instance) {
     assert(instance);
 
@@ -239,6 +249,7 @@ Discards everything `instance` has learned and resets its calibration
 estimate to zero bias and zero scale error. The field norm, measurement noise
 and measurement count are not affected.
 */
+/* @implements REQ-API-001, REQ-API-003 */
 void TRICAL_reset(TRICAL_instance_t *instance) {
     assert(instance);
 
@@ -258,11 +269,14 @@ calibrated output. So if estimation is under way, a change of norm rescales
 has been learned each time, so it does not matter how often the norm is
 changed.
 */
+/* @implements REQ-API-004, REQ-API-005 */
 void TRICAL_norm_set(TRICAL_instance_t *instance, float norm) {
-    const float previous = instance ? instance->field_norm : 0.0f;
+    float previous;
 
     assert(instance);
     assert(norm >= TRICAL_NORM_MIN && norm <= TRICAL_NORM_MAX);
+
+    previous = instance->field_norm;
 
     /* in a release build, ignore values that make no sense */
     if (!_isfinite_f(norm) || !(norm >= TRICAL_NORM_MIN) ||
@@ -283,6 +297,7 @@ void TRICAL_norm_set(TRICAL_instance_t *instance, float norm) {
 TRICAL_norm_get:
 Returns the expected field norm (magnitude) of `instance`.
 */
+/* @implements REQ-API-004, REQ-API-005 */
 float TRICAL_norm_get(const TRICAL_instance_t *instance) {
     assert(instance);
 
@@ -293,6 +308,7 @@ float TRICAL_norm_get(const TRICAL_instance_t *instance) {
 TRICAL_noise_set:
 Sets the standard deviation in measurement supplied to `instance` to `noise`.
 */
+/* @implements REQ-API-004, REQ-API-006 */
 void TRICAL_noise_set(TRICAL_instance_t *instance, float noise) {
     assert(instance);
     assert(noise > 0);
@@ -308,6 +324,7 @@ void TRICAL_noise_set(TRICAL_instance_t *instance, float noise) {
 TRICAL_noise_get:
 Returns the standard deviation in measurements supplied to `instance`.
 */
+/* @implements REQ-API-004, REQ-API-006 */
 float TRICAL_noise_get(const TRICAL_instance_t *instance) {
     assert(instance);
 
@@ -321,6 +338,7 @@ Returns the standard deviation of the measurement noise as estimated by
 from the fitted ellipsoid), in the units of the measurements. Returns zero if
 there is no estimate yet.
 */
+/* @implements REQ-API-004, REQ-API-007 */
 float TRICAL_noise_estimate_get(const TRICAL_instance_t *instance) {
     assert(instance);
 
@@ -332,6 +350,7 @@ TRICAL_measurement_count_get:
 Returns the number of valid measurements previously provided to `instance`
 via TRICAL_estimate_update.
 */
+/* @implements REQ-API-004, REQ-API-007 */
 unsigned int TRICAL_measurement_count_get(const TRICAL_instance_t *instance) {
     assert(instance);
 
@@ -358,6 +377,7 @@ A measurement that leaves the current cell is not used until the next call,
 and not at all if the next measurement is back in that cell: the sensor did
 not move, the measurement was a glitch.
 */
+/* @implements REQ-EST-001 */
 void TRICAL_estimate_update(TRICAL_instance_t *instance,
 const float measurement[3], const float reference_field[3]) {
     float distance2, scale;
@@ -371,6 +391,7 @@ const float measurement[3], const float reference_field[3]) {
     If the caller has written a calibration to `state`, restart from it --
     unless it is unusable, in which case put back what was there.
     */
+    /* @implements REQ-EST-003 */
     if (_state_written(instance) && _trical_start(instance, NULL) != 0) {
         memcpy(instance->state, instance->priv.published,
                sizeof(instance->state));
@@ -381,6 +402,7 @@ const float measurement[3], const float reference_field[3]) {
     with any measurement, while the field norm makes no sense (it is a
     public field, so it need not have come through TRICAL_norm_set).
     */
+    /* @implements REQ-EST-004 */
     if (!_isfinite3_f(measurement) || !_isfinite_f(instance->field_norm) ||
             !(instance->field_norm >= TRICAL_NORM_MIN) ||
             !(instance->field_norm <= TRICAL_NORM_MAX)) {
@@ -399,6 +421,7 @@ const float measurement[3], const float reference_field[3]) {
     the current cell is in another cell. One that is not, when the cell has
     had its quota, is of no further interest.
     */
+    /* @implements REQ-EST-005 */
     in_cell = _cell_contains(instance, 0, measurement);
     if (in_cell) {
         /* whatever left the cell has come straight back */
@@ -416,6 +439,7 @@ const float measurement[3], const float reference_field[3]) {
     coordinates. And not if it is too far from the ellipsoid of the current
     estimate, once there is one that deserves the name.
     */
+    /* @implements REQ-EST-007 */
     scale = 1.0f / instance->priv.scale;
     distance2 = 0.0f;
     for (i = 0; i < 3; i++) {
@@ -469,39 +493,41 @@ const float measurement[3], const float reference_field[3]) {
     }
 
     /* The measurement itself may be passed to mean "no reference". */
-    if (reference_field == measurement || (reference_field &&
-            !_isfinite3_f(reference_field))) {
-        reference_field = NULL;
-    }
+    /* @implements REQ-EST-008 */
+    {
+        const float *const ref = (reference_field &&
+                                  reference_field != measurement &&
+                                  _isfinite3_f(reference_field)) ?
+                                 reference_field : NULL;
 
-    /*
-    A measurement that has left the current cell waits for the next one. If
-    one is waiting, this measurement shows that it was no glitch, so use it
-    -- which makes its cell the current one.
-    */
-    if (!in_cell && instance->priv.cell_count[0] != 0) {
-        if (instance->priv.candidate_state != 0) {
-            changed = _measurement_use(instance, instance->priv.candidate,
-                instance->priv.candidate_state == 2 ?
-                instance->priv.candidate_reference : NULL, 0);
-            instance->priv.candidate_state = 0;
+        /*
+        A measurement that has left the current cell waits for the next one. If
+        one is waiting, this measurement shows that it was no glitch, so use it
+        -- which makes its cell the current one.
+        */
+        if (!in_cell && instance->priv.cell_count[0] != 0) {
+            if (instance->priv.candidate_state != 0) {
+                changed = _measurement_use(instance, instance->priv.candidate,
+                    instance->priv.candidate_state == 2 ?
+                    instance->priv.candidate_reference : NULL, 0);
+                instance->priv.candidate_state = 0;
 
-            in_cell = _cell_contains(instance, 0, measurement);
-        }
-        if (!in_cell) {
-            memcpy(instance->priv.candidate, measurement,
-                   sizeof(instance->priv.candidate));
-            instance->priv.candidate_state = 1;
-            if (reference_field) {
-                memcpy(instance->priv.candidate_reference, reference_field,
-                       sizeof(instance->priv.candidate_reference));
-                instance->priv.candidate_state = 2;
+                in_cell = _cell_contains(instance, 0, measurement);
+            }
+            if (!in_cell) {
+                memcpy(instance->priv.candidate, measurement,
+                       sizeof(instance->priv.candidate));
+                instance->priv.candidate_state = 1;
+                if (ref) {
+                    memcpy(instance->priv.candidate_reference, ref,
+                           sizeof(instance->priv.candidate_reference));
+                    instance->priv.candidate_state = 2;
+                }
             }
         }
-    }
-    if (in_cell || instance->priv.cell_count[0] == 0) {
-        changed |= _measurement_use(instance, measurement, reference_field,
-                                    in_cell);
+        if (in_cell || instance->priv.cell_count[0] == 0) {
+            changed |= _measurement_use(instance, measurement, ref, in_cell);
+        }
     }
 
     /*
@@ -510,6 +536,7 @@ const float measurement[3], const float reference_field[3]) {
     the last fit to make it worthwhile: to begin with every one is; later, a
     handful.
     */
+    /* @implements REQ-EST-008 */
     if (changed && !(instance->priv.moments[0] <
                      (TRICAL_WIDE_TYPE)TRICAL_REFIT_MIN_COUNT)) {
         const TRICAL_WIDE_TYPE interval = instance->priv.moments[0] /
@@ -528,6 +555,7 @@ TRICAL_estimate_get
 Copies the calibration bias and scale esimates of `instance` to
 `bias_estimate` and `scale_estimate` respectively.
 */
+/* @implements REQ-API-008, REQ-API-009 */
 void TRICAL_estimate_get(const TRICAL_instance_t *instance,
 float bias_estimate[3], float scale_estimate[9]) {
     assert(instance);
@@ -547,6 +575,7 @@ TRICAL_estimate_get_ext
 Same as TRICAL_estimate_get, but additionally copies the bias and scale
 estimate variances to `bias_estimate_variance` and `scale_estimate_variance`.
 */
+/* @implements REQ-API-008, REQ-API-010 */
 void TRICAL_estimate_get_ext(const TRICAL_instance_t *instance,
 float bias_estimate[3], float scale_estimate[9],
 float bias_estimate_variance[3], float scale_estimate_variance[9]) {
@@ -585,6 +614,7 @@ vector.
 DO NOT pass the calibrated measurement into TRICAL_estimate_update, as it
 needs the raw measurement values to work.
 */
+/* @implements REQ-API-008, REQ-API-011 */
 void TRICAL_measurement_calibrate(const TRICAL_instance_t *instance,
 const float measurement[3], float calibrated_measurement[3]) {
     const float *s;

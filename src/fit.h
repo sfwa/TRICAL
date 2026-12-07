@@ -91,9 +91,13 @@ With single-precision sums, the sums are halved when this many measurements
 have been used, so that they stay within the precision available (see
 _trical_refit). Zero means never, which is right for double precision.
 */
+/* @implements CON-004 */
 #ifndef TRICAL_COUNT_MAX
-#define TRICAL_COUNT_MAX ((sizeof(trical_wide_t) == sizeof(float)) ? \
-                          131072.0f : 0.0f)
+#if TRICAL_WIDE_IS_FLOAT
+#define TRICAL_COUNT_MAX (131072u)
+#else
+#define TRICAL_COUNT_MAX (0u)
+#endif
 #endif
 
 /*
@@ -387,8 +391,11 @@ TRICAL_SHIFT_MAX. Each fit starts a step below the shift that the last one
 needed.
 */
 #ifndef TRICAL_SHIFT
-#define TRICAL_SHIFT ((sizeof(trical_wide_t) == sizeof(float)) ? \
-                      (trical_wide_t)1e-4 : (trical_wide_t)1e-6)
+#if TRICAL_WIDE_IS_FLOAT
+#define TRICAL_SHIFT ((trical_wide_t)1e-4)
+#else
+#define TRICAL_SHIFT ((trical_wide_t)1e-6)
+#endif
 #endif
 #ifndef TRICAL_SHIFT_MAX
 #define TRICAL_SHIFT_MAX (1.0f)
@@ -407,6 +414,7 @@ _trical_moments_accumulate
 Adds the 35 monomials of degree <= 4 of the normalised measurement `x` to
 `sums`. The products are formed in single precision.
 */
+/* @implements REQ-FIT-001, REQ-FIT-003 */
 void _trical_moments_accumulate(trical_wide_t sums[TRICAL_NUM_MOMENTS],
 const float x[3]);
 
@@ -414,6 +422,7 @@ const float x[3]);
 _trical_moments_shift
 Converts sums of monomials of x to sums of monomials of (x - delta).
 */
+/* @implements REQ-FIT-001, REQ-FIT-004 */
 void _trical_moments_shift(trical_wide_t sums[TRICAL_NUM_MOMENTS],
 const trical_wide_t delta[3]);
 
@@ -423,6 +432,7 @@ Writes to `xi` the mean of the quadric basis
 xi = (xx, yy, zz, 2yz, 2xz, 2xy, 2x, 2y, 2z, 1) over the measurements, from
 the monomial sums.
 */
+/* @implements REQ-FIT-001, REQ-FIT-005 */
 void _trical_basis_mean(const trical_wide_t sums[TRICAL_NUM_MOMENTS],
 trical_wide_t xi[10]);
 
@@ -431,6 +441,7 @@ _trical_moment_product
 y = M theta, where M = E[xi xi^T] is the mean moment matrix of the quadric
 basis.
 */
+/* @implements REQ-FIT-001, REQ-FIT-005 */
 void _trical_moment_product(const trical_wide_t sums[TRICAL_NUM_MOMENTS],
 const trical_wide_t theta[10], trical_wide_t y[10]);
 
@@ -441,6 +452,7 @@ being the Jacobian of xi with respect to x) for the measurements whose mean
 quadric basis is `xi` -- plus, if `hyper` is non-zero, the second-order
 ("hyper") correction 2 S[xi e^T].
 */
+/* @implements REQ-FIT-001, REQ-FIT-006 */
 void _trical_normalisation_product(const trical_wide_t xi[10],
 const trical_wide_t theta[10], int hyper, trical_wide_t y[10]);
 
@@ -449,6 +461,7 @@ _trical_quadric_from_calibration
 Writes to `quadric` the unit-norm coefficients of the ellipsoid
 |A (x - c)| = 1, where `ata` is A^T A.
 */
+/* @implements REQ-FIT-007, REQ-FIT-008 */
 void _trical_quadric_from_calibration(const trical_wide_t ata[9],
 const trical_wide_t centre[3], trical_wide_t quadric[10]);
 
@@ -458,6 +471,7 @@ The inverse of the above, with A symmetric positive definite. Returns 0 on
 success, or -1 if `quadric` is not an ellipsoid of acceptable shape.
 `a_inverse` may be NULL.
 */
+/* @implements REQ-FIT-007, REQ-FIT-009 */
 int _trical_quadric_to_calibration(const trical_wide_t quadric[10],
 trical_wide_t centre[3], trical_wide_t a[9], trical_wide_t a_inverse[9]);
 
@@ -465,6 +479,7 @@ trical_wide_t centre[3], trical_wide_t a[9], trical_wide_t a_inverse[9]);
 _trical_quadric_translate
 Re-expresses `quadric` in coordinates x' = x - delta, and normalises it.
 */
+/* @implements REQ-FIT-007, REQ-FIT-008 */
 void _trical_quadric_translate(trical_wide_t quadric[10],
 const trical_wide_t delta[3]);
 
@@ -474,6 +489,7 @@ Writes to `q` the rotation matrix closest to `k` (its orthogonal polar
 factor, with the determinant forced to +1). Returns 0 on success, or -1 if
 `k` is too close to zero.
 */
+/* @implements REQ-FIT-007, REQ-FIT-010 */
 int _trical_polar_rotation(const trical_wide_t k[9], trical_wide_t q[9]);
 
 /*
@@ -481,6 +497,7 @@ _trical_recentre
 Moves the origin of the normalised coordinates by (approximately) `shift`,
 re-expressing everything that is stored in those coordinates.
 */
+/* @implements REQ-FIT-011, REQ-FIT-013 */
 void _trical_recentre(TRICAL_instance_t *instance,
 const trical_wide_t shift[3]);
 
@@ -489,6 +506,7 @@ _trical_start
 Starts accumulating, taking the current `state` of `instance` as the initial
 estimate. Returns 0 on success, or -1 if `state` is not a usable calibration.
 */
+/* @implements REQ-FIT-011, REQ-FIT-012 */
 int _trical_start(TRICAL_instance_t *instance, const float bias[3]);
 
 /*
@@ -497,6 +515,7 @@ Writes to `state` the calibration that the current solution of `instance`
 amounts to with its current field norm. Returns 0 on success, or -1 (and
 `state` is untouched) if that is not a set of finite numbers.
 */
+/* @implements REQ-FIT-011, REQ-FIT-017 */
 int _trical_republish(TRICAL_instance_t *instance);
 
 /*
@@ -504,12 +523,14 @@ _trical_refit
 Refits the calibration to the measurements accumulated so far, and updates
 `state` if a valid fit is obtained.
 */
+/* @implements REQ-FIT-011, REQ-FIT-017 */
 void _trical_refit(TRICAL_instance_t *instance);
 
 /*
 _trical_variance
 Writes approximate variances of the elements of `state` to `variance`.
 */
+/* @implements REQ-FIT-018, REQ-FIT-019, REQ-FIT-020 */
 void _trical_variance(const TRICAL_instance_t *instance,
 float variance[TRICAL_STATE_DIM]);
 

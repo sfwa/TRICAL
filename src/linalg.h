@@ -39,14 +39,28 @@ extern "C" {
 typedef TRICAL_WIDE_TYPE trical_wide_t;
 
 /*
-Square root and absolute value in the wide type. sizeof is evaluated at
-compile time, so only one branch of each survives.
+Compile-time indicator for single-precision wide sums (TRICAL_WIDE_TYPE=float).
 */
+/* @implements REQ-LA-001, CON-004 */
+#ifndef TRICAL_WIDE_IS_FLOAT
+#define TRICAL_WIDE_TAG_float  1
+#define TRICAL_WIDE_TAG_double 0
+#define TRICAL_WIDE_CAT_(a, b) a##b
+#define TRICAL_WIDE_CAT(a, b)  TRICAL_WIDE_CAT_(a, b)
+#define TRICAL_WIDE_IS_FLOAT   TRICAL_WIDE_CAT(TRICAL_WIDE_TAG_, TRICAL_WIDE_TYPE)
+#endif
+
+/* Square root and absolute value in the wide type. */
+/* @implements REQ-LA-002, CON-001, CON-004 */
 static inline trical_wide_t trical_sqrt(trical_wide_t x) {
-    return (sizeof(trical_wide_t) == sizeof(float)) ?
-        (trical_wide_t)sqrtf((float)x) : (trical_wide_t)sqrt((double)x);
+#if TRICAL_WIDE_IS_FLOAT
+    return (trical_wide_t)sqrtf((float)x);
+#else
+    return (trical_wide_t)sqrt((double)x);
+#endif
 }
 
+/* @implements REQ-LA-002 */
 static inline trical_wide_t trical_abs(trical_wide_t x) {
     return x < 0 ? -x : x;
 }
@@ -60,6 +74,7 @@ such that L L^T = a (the strict upper triangle is left as it was).
 Returns 0 on success, and -1 if `a` is not (numerically) positive definite,
 in which case its contents are unspecified.
 */
+/* @implements REQ-LA-003 */
 static inline int trical_cholesky(trical_wide_t *a, unsigned int n) {
     unsigned int i, j, k;
 
@@ -95,6 +110,7 @@ trical_cholesky_solve
 Solves (L L^T) x = b in place, given the factor L produced by trical_cholesky
 in the lower triangle of `l`. On entry `x` holds b; on return it holds x.
 */
+/* @implements REQ-LA-004 */
 static inline void trical_cholesky_solve(const trical_wide_t *l,
 unsigned int n, trical_wide_t *x) {
     unsigned int i, k;
@@ -131,6 +147,7 @@ modified.
 The iteration count is bounded, and the result is finite whenever the input
 is.
 */
+/* @implements REQ-LA-005 */
 static inline void trical_eigen_sym3(const trical_wide_t a[9],
 trical_wide_t w[3], trical_wide_t v[9]) {
     /* the three off-diagonal pairs, and the remaining index for each */
@@ -210,6 +227,7 @@ trical_wide_t w[3], trical_wide_t v[9]) {
 }
 
 /* 3x3 determinant */
+/* @implements REQ-LA-006 */
 static inline trical_wide_t trical_det3(const trical_wide_t a[9]) {
     return a[0] * (a[4] * a[8] - a[5] * a[7]) -
            a[1] * (a[3] * a[8] - a[5] * a[6]) +

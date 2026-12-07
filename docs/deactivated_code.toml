@@ -1,0 +1,61 @@
+schema_version = 1
+
+# Deactivated Code & Compile-Time Configuration Registry (DO-178C §6.4.4.3.d)
+# Every non-guard preprocessor conditional in owned TRICAL sources/headers and
+# every CMake build option that alters compiled behavior is registered here.
+
+[[entry]]
+id = "DEACT-001"
+kind = "compile_option"
+symbol = "TRICAL_WIDE_TYPE"
+files = ["include/TRICAL.h", "CMakeLists.txt"]
+rationale = "Selects the floating-point precision (`double` default or `float` for single-precision-only MCUs) used for the 35 running monomial sums, 12 reference cross-sums, and quadric eigensolver."
+verification = "Both `default` (`double`) and `wide-float` (`float`) configurations are verified to 100% region, line, branch, and MC/DC coverage in CI (`coverage_configs = [\"default\", \"wide-float\"]`) and tested across GCC/Clang in `[host_tests]`."
+
+[[entry]]
+id = "DEACT-002"
+kind = "compile_option"
+symbol = "TRICAL_WIDE_IS_FLOAT"
+files = ["src/linalg.h", "src/fit.h", "src/fit.c"]
+rationale = "Compile-time predicate derived from `TRICAL_WIDE_TYPE` selecting single-precision (`sqrtf`, `FLT_EPSILON`, `1e-4` shift, `1e-8` tolerance, `3e-3` Jacobian step, float overflow check) vs double-precision (`sqrt`, `DBL_EPSILON`, `1e-6` shift, `1e-14` tolerance, `1e-4` Jacobian step, `FLT_MAX` conversion check, `TRICAL_NOISE_FLOOR^2` clamp) implementations."
+verification = "Both branches (`TRICAL_WIDE_IS_FLOAT == 0` and `TRICAL_WIDE_IS_FLOAT == 1`) are independently compiled and verified to 100% structural + MC/DC coverage via the `default` and `wide-float` CI coverage matrix."
+
+[[entry]]
+id = "DEACT-003"
+kind = "compile_option"
+symbol = "TRICAL_COUNT_MAX"
+files = ["src/fit.h", "src/fit.c"]
+rationale = "Enables periodic halving of running monomial and cross sums at 131072 samples when `TRICAL_WIDE_IS_FLOAT == 1` to prevent single-precision accumulation saturation; disabled (`0u`) in `double` builds where 53-bit significand precision does not saturate."
+verification = "Deactivated in `default` (`double`) builds by `#if TRICAL_COUNT_MAX > 0`; active and 100% covered in `wide-float` (`float`) builds including `Robustness.VeryLongRun`."
+
+[[entry]]
+id = "DEACT-004"
+kind = "compile_option"
+symbol = "TRICAL_*"
+files = ["src/fit.h"]
+rationale = "Default compile-time tuning constant guards (`#ifndef TRICAL_*`) for cell gating, refit cadence, prior regularization, noise estimation, outlier rejection, ellipsoid bounds, and inverse iteration limits."
+verification = "Default parameter values are exercised across all unit, accuracy, robustness, and bare-metal target tests. Integrators overriding any `TRICAL_*` macro must re-execute the full verification suite per `docs/safety_manual.md`."
+
+[[entry]]
+id = "DEACT-005"
+kind = "compile_option"
+symbol = "TRICAL_DISABLE_ASSERTS"
+files = ["CMakeLists.txt"]
+rationale = "Defines `NDEBUG` during instrumented coverage and release/flight builds so defensive `assert()` precondition checks compile out while runtime defensive range/finiteness guards remain active and testable."
+verification = "Debug builds (`TRICAL_DISABLE_ASSERTS=OFF`) verify zero assertion failures under nominal and robustness tests in `[host_tests]`; coverage and target builds (`NDEBUG` active) achieve 100% branch and MC/DC coverage of runtime guards."
+
+[[entry]]
+id = "DEACT-006"
+kind = "compile_option"
+symbol = "TRICAL_BUILD_SHARED"
+files = ["CMakeLists.txt"]
+rationale = "Disables shared-library (`libTRICAL.so`) target creation on bare-metal cross-compilation targets (`CMAKE_SYSTEM_NAME=Generic`) where dynamic linking does not exist."
+verification = "Shared library is built and verified via the host and Python CI jobs; static archive `libTRICALstatic.a` is verified via `[embedded]`, `[resources]`, `[target_test]`, and `[do332]`."
+
+[[entry]]
+id = "DEACT-007"
+kind = "compile_option"
+symbol = "TRICAL_BUILD_TESTS"
+files = ["CMakeLists.txt"]
+rationale = "Controls building host GoogleTest and benchmark targets; disabled automatically during bare-metal cross-compilation, static analysis, and coupling builds."
+verification = "Enabled in `[host_tests]`, `[coverage]`, and `sfwa-qa test-report`; disabled in `[embedded]`, `[misra]`, `[resources]`, and `[coupling]`."

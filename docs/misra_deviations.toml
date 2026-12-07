@@ -1,0 +1,12 @@
+schema_version = 1
+
+# Audited MISRA C:2012 deviations for sfwa/TRICAL.
+# All entries are scoped to exact rules and exact files (no wildcards, no Mandatory rules).
+
+[[deviation]]
+id = "DEV-TRICAL-001"
+rule = "misra-c2012-8.7"
+files = ["src/TRICAL.c"]
+rationale = "Public C99 API functions (`TRICAL_init`, `TRICAL_reset`, `TRICAL_norm_set`, `TRICAL_norm_get`, `TRICAL_noise_set`, `TRICAL_noise_get`, `TRICAL_noise_estimate_get`, `TRICAL_measurement_count_get`, `TRICAL_estimate_update`, `TRICAL_estimate_get`, `TRICAL_estimate_get_ext`, `TRICAL_measurement_calibrate`) must have external linkage for library callers even when cppcheck analyzes a single translation unit."
+mitigation = "Every external-linkage symbol in `src/TRICAL.c` is declared in the public header `include/TRICAL.h` and exercised by unit tests, bare-metal target tests, and Python ctypes bindings; all helper functions in `src/TRICAL.c` have `static` internal linkage."
+approved_by = "sfwa/TRICAL maintainers"

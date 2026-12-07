@@ -1,0 +1,68 @@
+schema_version = 1
+
+# Linear Algebra Kernels (src/linalg.h)
+
+[[requirement]]
+id = "REQ-LA-001"
+level = "HLR"
+title = "Fixed-size wide-precision dense linear algebra kernels"
+text = "TRICAL shall provide header-only ISO C99 dense linear algebra kernels in the configured wide floating-point type (TRICAL_WIDE_TYPE) for square root, absolute value, Cholesky factorization and linear solve, bounded 3x3 symmetric eigendecomposition, and 3x3 determinant."
+rationale = "Supplies deterministic, zero-allocation numerical primitives used across ellipsoid fitting, polar rotation alignment, and variance propagation."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "src/linalg.h"
+
+[[requirement]]
+id = "REQ-LA-002"
+level = "LLR"
+parent = "REQ-LA-001"
+title = "Wide-precision square root and absolute value helpers"
+text = "trical_sqrt shall compute the square root using sqrtf when TRICAL_WIDE_IS_FLOAT is enabled and sqrt otherwise; trical_abs shall return -x for x < 0 and x otherwise."
+rationale = "Avoids implicit float/double promotion and software-float helper emissions while keeping precision consistent with TRICAL_WIDE_TYPE."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "src/linalg.h#trical_sqrt"
+
+[[requirement]]
+id = "REQ-LA-003"
+level = "LLR"
+parent = "REQ-LA-001"
+title = "In-place Cholesky factorization with non-positive and NaN rejection"
+text = "trical_cholesky shall factor a symmetric positive-definite n x n matrix in place into its lower-triangular factor L (reading only the lower triangle) and return 0 on success, or return -1 whenever any pivot is non-positive or NaN."
+rationale = "Provides numerically safe factorization for 3x3 quadric inversion and 10x10 shifted normal equations without undefined division or square root of negative pivots."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "src/linalg.h#trical_cholesky"
+
+[[requirement]]
+id = "REQ-LA-004"
+level = "LLR"
+parent = "REQ-LA-001"
+title = "In-place Cholesky triangular system solve"
+text = "trical_cholesky_solve shall solve (L L^T) x = b in place via forward substitution (L y = b) followed by backward substitution (L^T x = y) for an n x n lower-triangular factor L."
+rationale = "Solves shifted 10x10 inverse-iteration steps, variance projection systems, and 3x3 ellipsoid centre equations deterministically in O(n^2) operations."
+verification = ["test"]
+test_types = ["normal"]
+spec_ref = "src/linalg.h#trical_cholesky_solve"
+
+[[requirement]]
+id = "REQ-LA-005"
+level = "LLR"
+parent = "REQ-LA-001"
+title = "Bounded-sweep cyclic Jacobi 3x3 symmetric eigendecomposition"
+text = "trical_eigen_sym3 shall compute eigenvalues w and orthonormal eigenvector columns v of a symmetric 3x3 matrix a (reading only the upper triangle without modifying a) using at most 12 cyclic Jacobi sweeps, terminating early when off-diagonal magnitudes no longer register against diagonal magnitudes."
+rationale = "Guarantees bounded worst-case execution time and finite orthonormal decomposition for degenerate, ill-scaled, or non-finite 3x3 symmetric matrices."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "src/linalg.h#trical_eigen_sym3"
+
+[[requirement]]
+id = "REQ-LA-006"
+level = "LLR"
+parent = "REQ-LA-001"
+title = "Exact 3x3 matrix determinant"
+text = "trical_det3 shall compute the determinant of a row-major 3x3 matrix in wide precision via cofactor expansion."
+rationale = "Verifies proper rotation orientation (det = +1) and matrix singularity."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "src/linalg.h#trical_det3"
