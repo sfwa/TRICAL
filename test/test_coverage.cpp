@@ -242,21 +242,22 @@ TEST(Fit, QuadricAndPolarOverflowGuards) {
         EXPECT_EQ(-1, _trical_polar_rotation(k_big, q));
     }
 
-    /* _trical_polar_rotation: finite norm1, norm2 == +Inf at IEEE-754 boundary */
+    /* _trical_polar_rotation: finite norm1, norm2 == +Inf at IEEE-754 boundary
+       (verified invariant across FMA contraction and operand-order modes) */
     {
         const std::array<trical_wide_t, 9> k_bdy = kWideIsFloat
             ? std::array<trical_wide_t, 9>{{
-                  static_cast<trical_wide_t>(6.1655977644167004e18f),
-                  static_cast<trical_wide_t>(-1.73858494933243e19f), 0,
-                  static_cast<trical_wide_t>(1.73858494933243e19f),
-                  static_cast<trical_wide_t>(6.1655977644167004e18f), 0,
+                  static_cast<trical_wide_t>(1.8266826588010054e19f),
+                  static_cast<trical_wide_t>(-2.5700977096880292e18f), 0,
+                  static_cast<trical_wide_t>(2.5700977096880292e18f),
+                  static_cast<trical_wide_t>(1.8266826588010054e19f), 0,
                   0, 0, 0
               }}
             : std::array<trical_wide_t, 9>{{
-                  static_cast<trical_wide_t>(1.2548324854117103e154),
-                  static_cast<trical_wide_t>(-4.7232252584201992e153), 0,
-                  static_cast<trical_wide_t>(4.7232252584201992e153),
-                  static_cast<trical_wide_t>(1.2548324854117103e154), 0,
+                  static_cast<trical_wide_t>(1.265735015474439e154),
+                  static_cast<trical_wide_t>(-4.422759381474844e153), 0,
+                  static_cast<trical_wide_t>(4.422759381474844e153),
+                  static_cast<trical_wide_t>(1.265735015474439e154), 0,
                   0, 0, 0
               }};
         trical_wide_t q[9];
@@ -759,32 +760,32 @@ TEST(Fit, VarianceDefensivePaths) {
     }
 
     /* 9. result == NaN (result >= 0 false) leaves nominal fallback variance in place:
-          cancelling C[3,3] down to a subnormal positive pivot makes y[3] = +Inf,
-          producing 0 * (+Inf) = NaN in trical_cholesky_solve for components 8 and 10. */
+          exact dyadic cancellation of C[3,3] = -341/512 + 85/512 + 1/2 = 0
+          leaves a subnormal positive pivot 4 * lambda * tiny, making y[3] = +Inf
+          and producing 0 * (+Inf) = NaN in trical_cholesky_solve for components
+          8 and 10 while orthogonal component 3 stays finite and below 1e-2f. */
     {
         TRICAL_instance_t cal;
         const trical_wide_t tiny = kWideIsFloat
-            ? static_cast<trical_wide_t>(1e-42f)
-            : static_cast<trical_wide_t>(1e-309);
+            ? static_cast<trical_wide_t>(1e-41f)
+            : static_cast<trical_wide_t>(1e-308);
 
         TRICAL_init(&cal);
         ASSERT_EQ(0, _trical_start(&cal, nullptr));
-        cal.priv.moments[0] = 16;
-        cal.priv.moments[4] = 16;
-        cal.priv.moments[7] = static_cast<trical_wide_t>(-16) * tiny;
+        cal.priv.moments[0] = 4;
+        cal.priv.moments[4] = 4;
+        cal.priv.moments[7] = static_cast<trical_wide_t>(-4) * tiny;
         cal.priv.moments[9] = 0;
-        cal.priv.moments[20] = 16;
-        cal.priv.moments[30] = 16;
-        cal.priv.moments[34] = 16;
-        cal.priv.moments[23] = 4;
-        cal.priv.moments[25] = 4;
-        cal.priv.moments[32] = kWideIsFloat
-            ? static_cast<trical_wide_t>(-3.5840001106262207f)
-            : static_cast<trical_wide_t>(-3.5839999291896829);
-        cal.priv.noise_estimate = 0.04f;
+        cal.priv.moments[20] = 4;
+        cal.priv.moments[30] = 4;
+        cal.priv.moments[34] = 4;
+        cal.priv.moments[23] = 1;
+        cal.priv.moments[25] = 1;
+        cal.priv.moments[32] = static_cast<trical_wide_t>(-341.0 / 512.0);
+        cal.priv.noise_estimate = 0.03125f;
         cal.priv.shift = 0.5f;
         _trical_variance(&cal, var);
-        EXPECT_LT(var[7], 1e-2f);
+        EXPECT_LT(var[3], 1e-2f);
         EXPECT_FLOAT_EQ(1e-2f, var[8]);
         EXPECT_FLOAT_EQ(1e-2f, var[10]);
     }

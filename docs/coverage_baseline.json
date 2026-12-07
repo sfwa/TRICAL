@@ -9,7 +9,7 @@
   "statement_policy": "per-instantiation",
   "branch_policy": "per-instantiation",
   "mcdc_policy": "per-instantiation",
-  "git_commit": "6299b0c",
+  "git_commit": "7b823ac",
   "compiler": "Ubuntu clang version 20.1.2 (0ubuntu1~24.04.3)",
   "llvm_cov": "Ubuntu LLVM version 20.1.2",
   "primary_config": "default",
@@ -38,8 +38,8 @@
           "percent": 100.0
         },
         "lines": {
-          "count": 1529,
-          "covered": 1529,
+          "count": 1530,
+          "covered": 1530,
           "missed": 0,
           "percent": 100.0
         },
@@ -168,8 +168,8 @@
             "percent": 100.0
           },
           "lines": {
-            "count": 1116,
-            "covered": 1116,
+            "count": 1117,
+            "covered": 1117,
             "missed": 0,
             "percent": 100.0
           },

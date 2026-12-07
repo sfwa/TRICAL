@@ -32,8 +32,8 @@ verification = "Deactivated in `default` (`double`) builds by `#if TRICAL_COUNT_
 id = "DEACT-004"
 kind = "compile_option"
 symbol = "TRICAL_*"
-files = ["src/fit.h"]
-rationale = "Default compile-time tuning constant guards (`#ifndef TRICAL_*`) for cell gating, refit cadence, prior regularization, noise estimation, outlier rejection, ellipsoid bounds, and inverse iteration limits."
+files = ["src/fit.h", "src/fit.c"]
+rationale = "Default compile-time tuning constant guards (`#ifndef TRICAL_*`) for cell gating, refit cadence, prior regularization, noise estimation, outlier rejection, ellipsoid bounds, and inverse iteration limits, plus default-value predicates (`TRICAL_NOISE_FLOOR_IS_DEFAULT`, `TRICAL_HOLD_ROUND_IS_DEFAULT`) that preserve the `_prior_init` noise-floor clamp when tuning macros are overridden in single-precision builds."
 verification = "Default parameter values are exercised across all unit, accuracy, robustness, and bare-metal target tests. Integrators overriding any `TRICAL_*` macro must re-execute the full verification suite per `docs/safety_manual.md`."
 
 [[entry]]

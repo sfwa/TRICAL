@@ -1217,10 +1217,13 @@ const trical_wide_t xi[10], _prior_t *prior, trical_wide_t centre[3]) {
             */
             floor2 = (trical_wide_t)TRICAL_PRIOR_HOLD_ROUNDING *
                      trical_sqrt(count) * TRICAL_WIDE_EPSILON;
-#if !TRICAL_WIDE_IS_FLOAT
+#if !TRICAL_WIDE_IS_FLOAT || !TRICAL_NOISE_FLOOR_IS_DEFAULT || \
+    !TRICAL_HOLD_ROUND_IS_DEFAULT
             /*
-            In single precision with count > 9, 64 * sqrt(count) * FLT_EPSILON
-            exceeds TRICAL_NOISE_FLOOR^2 (1e-8) unconditionally.
+            In single precision with default tuning and count > 9,
+            64 * sqrt(count) * FLT_EPSILON exceeds TRICAL_NOISE_FLOOR^2 (1e-8)
+            unconditionally; retain the clamp for double precision and for any
+            custom TRICAL_NOISE_FLOOR or TRICAL_PRIOR_HOLD_ROUNDING override.
             */
             if (floor2 < (trical_wide_t)(TRICAL_NOISE_FLOOR *
                                          TRICAL_NOISE_FLOOR)) {

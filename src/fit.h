@@ -170,6 +170,9 @@ TRICAL_PRIOR_HOLD_ROUNDING times the rounding error above.
 */
 #ifndef TRICAL_PRIOR_HOLD_ROUNDING
 #define TRICAL_PRIOR_HOLD_ROUNDING (64.0f)
+#define TRICAL_HOLD_ROUND_IS_DEFAULT 1
+#else
+#define TRICAL_HOLD_ROUND_IS_DEFAULT 0
 #endif
 
 /*
@@ -208,6 +211,9 @@ arithmetic of the running sums, not the sensor, is what is being measured.
 #endif
 #ifndef TRICAL_NOISE_FLOOR
 #define TRICAL_NOISE_FLOOR (1e-4f)
+#define TRICAL_NOISE_FLOOR_IS_DEFAULT 1
+#else
+#define TRICAL_NOISE_FLOOR_IS_DEFAULT 0
 #endif
 
 /*
