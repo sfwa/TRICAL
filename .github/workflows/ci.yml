@@ -3,6 +3,8 @@ name: CI
 on:
   push:
     branches: [master]
+    # A release tag runs the suite again and checks the tag against the version header.
+    tags: ['v*']
   pull_request:
 
 permissions:
@@ -54,3 +56,39 @@ jobs:
         run: python -m unittest discover python/test
         env:
           TRICAL_LIBRARY: ${{ github.workspace }}/build/libTRICAL.so
+
+  version:
+    name: Version header, CMake package, Python metadata and release tag agree
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y gcc cmake python3 python3-setuptools
+
+      - name: Build, install, and test CMake consumers (subdirectory and installed)
+        run: |
+          cmake -S . -B build-pkg -DCMAKE_BUILD_TYPE=Release -DTRICAL_BUILD_TESTS=OFF -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/install"
+          cmake --build build-pkg --parallel
+          cmake --install build-pkg
+          test -f "$GITHUB_WORKSPACE/install/share/licenses/TRICAL/LICENSE"
+          cmake -S cmake/test -B build-consumer -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-consumer --parallel
+          ctest --test-dir build-consumer --output-on-failure
+          cmake -S cmake/test/installed -B build-installed -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$GITHUB_WORKSPACE/install"
+          cmake --build build-installed --parallel
+          ctest --test-dir build-installed --output-on-failure
+
+      - name: Verify Python setup.py version and release tag
+        run: |
+          version=$(sed -n 's/^#define TRICAL_VERSION_STRING "\(.*\)"$/\1/p' include/TRICAL.h)
+          pyver=$(python3 setup.py --version)
+          echo "Version header: $version (Python PEP 440: $pyver)"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+              echo "::error::Tag ${GITHUB_REF_NAME} does not match TRICAL_VERSION_STRING ${version}"
+              exit 1
+            fi
+            awk -v heading="## [${version}]" 'index($0, heading) == 1 { found = 1 } END { exit !found }' CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for ${version}"; exit 1; }
+          fi

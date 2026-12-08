@@ -5,6 +5,7 @@ Makefile
 cmake_install.cmake
 install_manifest.txt
 *.cmake
+!cmake/*.cmake
 _deps/
 
 # Build output

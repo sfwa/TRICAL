@@ -1,0 +1,14 @@
+# CMake package for an installed TRICAL. It provides the compiled static
+# library target TRICAL::TRICALstatic (and the shared library target
+# TRICAL::TRICAL when installed with TRICAL_BUILD_SHARED=ON), as
+# add_subdirectory does. TRICAL_VERSION is MAJOR.MINOR.PATCH, and
+# TRICAL_VERSION_PRERELEASE names the pre-release ("rc.1", or "dev" for a
+# build of master between releases) and is empty for a release.
+@PACKAGE_INIT@
+
+set(TRICAL_VERSION_PRERELEASE "@trical_version_prerelease@")
+set(TRICAL_WIDE_TYPE "@TRICAL_WIDE_TYPE@")
+set(TRICAL_NO_LIBM "@TRICAL_NO_LIBM@")
+
+include("${CMAKE_CURRENT_LIST_DIR}/TRICALTargets.cmake")
+check_required_components(TRICAL)

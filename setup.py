@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import subprocess
 
@@ -8,6 +9,35 @@ from setuptools.command.build_py import build_py
 ROOT = os.path.dirname(os.path.abspath(__file__))
 LIBRARY_NAMES = ("libTRICAL.so", "libTRICAL.dylib", "TRICAL.dll",
                  "libTRICAL.dll")
+
+
+def _read_pep440_version():
+    """Derive a PEP 440 version string from include/TRICAL.h."""
+    header = os.path.join(ROOT, "include", "TRICAL.h")
+    with open(header, encoding="utf-8") as f:
+        text = f.read()
+    nums = {}
+    for part in ("MAJOR", "MINOR", "PATCH"):
+        m = re.search(rf"^#define\s+TRICAL_VERSION_{part}\s+([0-9]+)\s*$", text, re.MULTILINE)
+        if not m:
+            raise RuntimeError(f"{header} does not define TRICAL_VERSION_{part}")
+        nums[part] = m.group(1)
+    m = re.search(r'^#define\s+TRICAL_VERSION_PRERELEASE\s+"([0-9A-Za-z.+-]*)"\s*$', text, re.MULTILINE)
+    if not m:
+        raise RuntimeError(f"{header} does not define TRICAL_VERSION_PRERELEASE")
+    pre = m.group(1)
+    base = f"{nums['MAJOR']}.{nums['MINOR']}.{nums['PATCH']}"
+    if not pre:
+        return base
+    if pre == "dev":
+        return f"{base}.dev0"
+    m_rc = re.fullmatch(r"rc\.([0-9]+)", pre)
+    if m_rc:
+        return f"{base}rc{m_rc.group(1)}"
+    m_dev = re.fullmatch(r"dev\.([0-9]+)", pre)
+    if m_dev:
+        return f"{base}.dev{m_dev.group(1)}"
+    return f"{base}-{pre}"
 
 
 class build_trical(build_py):
@@ -40,7 +70,7 @@ setup(
     url="https://github.com/sfwa/TRICAL",
     author="Ben Dyer",
     author_email="",
-    version="2.0.0",
+    version=_read_pep440_version(),
     description="""Real-time scale and bias calibration algorithm for \
 tri-axial field sensors (e.g. magnetometers).""",
     long_description=long_description,
