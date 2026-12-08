@@ -7,6 +7,41 @@ It is written in ISO C99 with zero dynamic memory allocation, zero static RAM,
 less than 1 KiB of caller-owned state, single-precision arithmetic on the
 per-sample path, and an optional `libm`-free build (`TRICAL_NO_LIBM=ON`).
 
+## Comparison
+
+Arm Cortex-M4F (`fpv4-sp-d16`, `-mfloat-abi=hard`, GCC 14.3): linked Flash
+(`-Os`, `--gc-sections`) and persistent/peak-heap RAM; zero-wait-state TRM
+cycle times at 168 MHz (`-O2`, QEMU `mps2-an386`); and median 3D vector RMS
+error across 5 magnitude-only scenarios (clean 3D tumble, 5% noise, 3.9×
+hard-iron bias, 45° cold-start cap, and 2% 150–400 µT glitches; 10 seeds each,
+`N = 2000`, _B_ = 50 µT).
+
+| Library | M4F size (Flash / RAM) | Calibrate (full fit) | Update (per sample) | 3D error (median, pass < 5%) |
+|---|---:|---:|---:|---:|
+| **TRICAL v2 (`float`)** | 11.9 KiB / 0.6 KiB | 0.21 ms | 32 µs | 0.15% (5/5) |
+| **TRICAL v2 (`double`)** | 17.4 KiB / 0.8 KiB | 3.30 ms | 436 µs | 0.15% (5/5) |
+| TRICAL v1 (UKF)\* | 1.0 KiB / 0.6 KiB | — | 378 µs | 3.84% (3/5) |
+| [NXP Sensor Fusion v7.2](https://github.com/BjarneBitscrambler/OrientationSensorFusion-ESP) | 6.5 KiB / 4.9 KiB | 2.80 ms | 18 µs | 3.34% (3/5) |
+| [ArduPilot `CompassCalibrator`](https://github.com/ArduPilot/ardupilot) | 8.8 KiB / 4.8 KiB† | 224 ms | — (one-shot) | 1.59% (3/5) |
+| [Magneto 1.4](https://github.com/jremington/AltIMU-AHRS) | 10.6 KiB / 157 KiB† | 113 ms | — (batch) | 0.82% (3/5) |
+| [Magnetometer-calibration](https://github.com/michal34512/Magnetometer-calibration) | 8.9 KiB / 204 KiB† | 291 ms | — (batch) | 0.69% (3/5) |
+
+Per-sample update is averaged over the 2,000-sample 3D tumble (TRICAL v2 refits
+every 8 novel samples, ~250 fits total, and drops to 1.8 µs at rest; NXP v7.2
+runs 3 fits over the same stream and takes 2.2 µs at rest). Applying a
+calibration takes 0.44 µs (74 cycles) for TRICAL v2, 0.46 µs for v1, 0.60 µs
+for NXP, and 10.6 µs for `Magnetometer-calibration`. `TRICAL_NO_LIBM=ON` adds
+0.2 KiB (`float`) or 0.5 KiB (`double`) Flash and 20 µs (`float`) or 0.75 ms
+(`double`) per refit with zero `libm` imports on Cortex-M4F. With a 5°-noisy
+reference direction and 15° sensor misalignment, TRICAL v2 reaches 0.31% 3D
+error versus 21.3% for magnitude-only solvers.
+
+\* TRICAL v1 requires unit-scaled inputs and an external reference direction on
+every update (it diverges at raw 50 µT scale and cannot run magnitude-only).  
+† Includes measured peak dynamic heap (`calloc`/`malloc`/`new[]`) for `N = 2000`
+(`4.5 KiB` for ArduPilot's 300-sample buffer and `9×9` matrix inverse; `157 KiB`
+and `204 KiB` for batch design matrices).
+
 ## Overview
 
 TRICAL is configured with an expected field norm (defaulting to `1.0f`), such
@@ -364,7 +399,7 @@ version 1. Key differences:
   (`double`) or 568 B (`float`) instead of 636 B.
 * Average per-sample update cost is lower, while periodic refits take longer
   and require up to ~3 KiB stack in `double` mode (~1.5 KiB in `float` mode).
-  Cortex-M4F `-Os` code size is ~19.1 KiB (`double`) or ~13.3 KiB (`float`),
-  compared to ~3 KiB in v1.
+  Cortex-M4F `-Os` code size is ~18.6 KiB (`double`) or ~13.0 KiB (`float`)
+  un-GC'd, compared to ~1.2 KiB in v1.
 * Added `TRICAL_reset`, `TRICAL_noise_estimate_get`, direct caller writes to
   `instance.state`, and the `TRICAL_NO_LIBM` build option.
