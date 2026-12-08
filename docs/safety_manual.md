@@ -182,8 +182,10 @@ outputs, source-to-object-code verification (DAL A), and formal SQA/SOI records.
 - **MISRA C:2012 Policy & Deviations:**
   - Checked via `cppcheck --addon=misra` in `ratchet` mode (0 Mandatory rule violations;
     exact baseline tracked in `docs/misra_baseline.json`).
-  - Audited deviations are tracked in `docs/misra_deviations.toml` (e.g., `DEV-TRICAL-001`
-    for external linkage of public C99 API entry points under Rule 8.7).
+  - Audited deviations are tracked in `docs/misra_deviations.toml`: `DEV-TRICAL-001`
+    (external linkage of public C99 API entry points under Rule 8.7) and
+    `DEV-TRICAL-002` (intentional `memcmp` bit-pattern equality checks on contiguous
+    floating-point state and quadric arrays under Rule 21.16).
   - Open-source `cppcheck` covers a subset of MISRA C:2012 rules (~131 rules, 0
     directives); integrators requiring full DO-178C Table A-5.4 credit must run a
     qualified MISRA C:2012 analyzer.

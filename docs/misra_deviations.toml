@@ -10,3 +10,11 @@ files = ["src/TRICAL.c"]
 rationale = "Public C99 API functions (`TRICAL_init`, `TRICAL_reset`, `TRICAL_norm_set`, `TRICAL_norm_get`, `TRICAL_noise_set`, `TRICAL_noise_get`, `TRICAL_noise_estimate_get`, `TRICAL_measurement_count_get`, `TRICAL_estimate_update`, `TRICAL_estimate_get`, `TRICAL_estimate_get_ext`, `TRICAL_measurement_calibrate`) must have external linkage for library callers even when cppcheck analyzes a single translation unit."
 mitigation = "Every external-linkage symbol in `src/TRICAL.c` is declared in the public header `include/TRICAL.h` and exercised by unit tests, bare-metal target tests, and Python ctypes bindings; all helper functions in `src/TRICAL.c` have `static` internal linkage."
 approved_by = "sfwa/TRICAL maintainers"
+
+[[deviation]]
+id = "DEV-TRICAL-002"
+rule = "misra-c2012-21.16"
+files = ["src/TRICAL.c", "src/fit.c"]
+rationale = "TRICAL uses `memcmp` on three fixed-size floating-point arrays (`instance->state` vs `instance->priv.published` in `src/TRICAL.c:_state_written` and `src/fit.c:_trical_variance`, and `instance->priv.quadric` vs `instance->priv.quadric_prior` in `src/fit.c:_trical_republish`) specifically to test exact bit-pattern equality rather than IEEE-754 numeric equality. This detects any external overwrite of `instance->state` (including `-0.0f` vs `+0.0f` and `NaN` bit patterns where `==` evaluates false or can raise floating-point invalid exceptions) and identifies whether a quadric was copied unchanged from the prior."
+mitigation = "Both operands at each site are fixed-size contiguous arrays of identical IEEE-754 floating-point element type (`float[TRICAL_STATE_DIM]` or `trical_wide_t[10]`) with zero struct padding, and the compared baseline is always written by `memcpy` from the same representation. All three call sites are covered by requirements-based unit tests (`test/test_TRICAL.cpp` and `test/test_coverage.cpp`) with 100% MC/DC structural coverage."
+approved_by = "sfwa/TRICAL maintainers"
