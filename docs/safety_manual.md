@@ -27,7 +27,7 @@ Owned pre-qualified source artifacts:
 Explicitly outside the pre-qualified flight boundary:
 - Host unit tests (`test/*.cpp`, `test/support.h`), benchmark (`test/benchmark.c`), and
   bare-metal verification harness (`test/test_target_baremetal.c`)
-- Python ctypes wrapper and visualization tools (`python/`, `setup.py`, `tools/`)
+- Python ctypes wrapper and table-generation tools (`python/`, `setup.py`, `tools/`)
 
 ### Pre-Qualification Boundary
 

@@ -366,12 +366,7 @@ python -m TRICAL 1.0 1e-6 < /path/to/input.csv > /path/to/output.csv
 Arguments are `field_norm` and `measurement_noise`. Each newline-terminated
 input row contains 3 comma-separated raw readings, or 6 values where the last 3
 provide the expected reference field. Calibrated 3-vectors are written to
-`stdout`, and the final calibration estimate is written to `stderr`. Append
-`html` to write a WebGL point-cloud visualisation to `stdout`:
-
-```sh
-python -m TRICAL 1.0 1e-6 html < /path/to/input.csv > /path/to/output.html
-```
+`stdout`, and the final calibration estimate is written to `stderr`.
 
 Run the Python unit tests with:
 

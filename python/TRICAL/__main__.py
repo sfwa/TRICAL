@@ -25,7 +25,7 @@ def _samples(lines):
 def main(argv):
     # Exit if incorrect arguments have been passed
     if len(argv) < 3:
-        print("Usage: python -m TRICAL <field norm> <noise> [html]",
+        print("Usage: python -m TRICAL <field norm> <noise>",
               file=sys.stderr)
         return 1
 
@@ -33,35 +33,26 @@ def main(argv):
     instance = TRICAL.Instance(field_norm=float(argv[1]),
                                measurement_noise=float(argv[2]))
 
-    if len(argv) >= 4 and argv[3] == "html":
-        # Run calibration and generate a WebGL visualisation of the raw and
-        # calibrated measurements. Output the visualisation in HTML to stdout
-        samples = [(m, r) if r is not None else m
-                   for m, r in _samples(sys.stdin)]
+    # Run calibration for each line in stdin, and print the calibrated
+    # measurement to stdout
+    for measurement, reference_field in _samples(sys.stdin):
+        instance.update(measurement, reference_field)
+        calibrated_measurement = instance.calibrate(measurement)
 
-        sys.stdout.write(TRICAL.generate_html_viz(instance, samples))
+        out = ",".join(("%.7f" % m) for m in calibrated_measurement)
+        sys.stdout.write(out + "\n")
         sys.stdout.flush()
-    else:
-        # Run calibration for each line in stdin, and print the calibrated
-        # measurement to stdout
-        for measurement, reference_field in _samples(sys.stdin):
-            instance.update(measurement, reference_field)
-            calibrated_measurement = instance.calibrate(measurement)
 
-            out = ",".join(("%.7f" % m) for m in calibrated_measurement)
-            sys.stdout.write(out + "\n")
-            sys.stdout.flush()
-
-        # Display a final calibration summary once done
-        out = "################# CALIBRATION #################\n"
-        out += " b = [%10.7f, %10.7f, %10.7f]\n" % instance.bias
-        out += " D = [ [ %10.7f, %10.7f, %10.7f ]\n" % instance.scale[0:3]
-        out += "       [ %10.7f, %10.7f, %10.7f ]\n" % instance.scale[3:6]
-        out += "       [ %10.7f, %10.7f, %10.7f ] ]\n" % instance.scale[6:9]
-        out += " measurements: %d, estimated noise: %.7f\n" % (
-            instance.measurement_count, instance.noise_estimate)
-        sys.stderr.write(out)
-        sys.stderr.flush()
+    # Display a final calibration summary once done
+    out = "################# CALIBRATION #################\n"
+    out += " b = [%10.7f, %10.7f, %10.7f]\n" % instance.bias
+    out += " D = [ [ %10.7f, %10.7f, %10.7f ]\n" % instance.scale[0:3]
+    out += "       [ %10.7f, %10.7f, %10.7f ]\n" % instance.scale[3:6]
+    out += "       [ %10.7f, %10.7f, %10.7f ] ]\n" % instance.scale[6:9]
+    out += " measurements: %d, estimated noise: %.7f\n" % (
+        instance.measurement_count, instance.noise_estimate)
+    sys.stderr.write(out)
+    sys.stderr.flush()
 
     return 0
 
