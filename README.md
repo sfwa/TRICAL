@@ -1,11 +1,50 @@
 # TRICAL
 
+[![sfwa/qa](https://sfwa-qa.e76.ch/v1/sfwa/TRICAL/qa.svg)](https://github.com/sfwa/qa)
+[![MC/DC](https://sfwa-qa.e76.ch/v1/sfwa/TRICAL/mcdc.svg)](https://sfwa-qa.e76.ch/sfwa/TRICAL)
+[![Traceability](https://sfwa-qa.e76.ch/v1/sfwa/TRICAL/trace.svg)](https://sfwa-qa.e76.ch/sfwa/TRICAL)
+[![RAM](https://sfwa-qa.e76.ch/v1/sfwa/TRICAL/ram.svg)](https://sfwa-qa.e76.ch/sfwa/TRICAL)
+[![Stack](https://sfwa-qa.e76.ch/v1/sfwa/TRICAL/stack.svg)](https://sfwa-qa.e76.ch/sfwa/TRICAL)
+
 TRICAL is a real-time scale, bias, and alignment calibration library for
 tri-axial field sensors such as magnetometers and accelerometers.
 
 It is written in ISO C99 with zero dynamic memory allocation, zero static RAM,
 less than 1 KiB of caller-owned state, single-precision arithmetic on the
 per-sample path, and an optional `libm`-free build (`TRICAL_NO_LIBM=ON`).
+
+## Integration
+
+**CMake `FetchContent`** (or [`CPM.cmake`](https://github.com/cpm-cmake/CPM.cmake): `CPMAddPackage("gh:sfwa/TRICAL@2.0.0")`):
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(TRICAL GIT_REPOSITORY https://github.com/sfwa/TRICAL.git GIT_TAG v2.0.0)
+FetchContent_MakeAvailable(TRICAL)
+target_link_libraries(my_firmware PRIVATE TRICAL::TRICALstatic)
+```
+
+**ESP-IDF** (`idf_component.yml` / `Kconfig` included):
+
+```sh
+idf.py add-dependency "sfwa/trical"
+```
+
+**PlatformIO** (`library.json` included):
+
+```ini
+lib_deps = sfwa/TRICAL
+```
+
+**Zephyr** (`zephyr/module.yml` + `Kconfig` included — add to `west.yml` and enable `CONFIG_SFWA_TRICAL=y`):
+
+```yaml
+- name: sfwa_trical
+  url: https://github.com/sfwa/TRICAL.git
+  revision: v2.0.0
+```
+
+**Zero-dependency file copy:** copy `include/TRICAL.h`, `src/TRICAL.c`, `src/fit.c`, `src/fit.h`, and `src/linalg.h` into your project and compile as C99 (add `-DTRICAL_NO_LIBM=1` to drop `<math.h>`/`-lm`).
 
 ## Releases
 
@@ -353,8 +392,8 @@ cmake --build build --target unittest test_target_baremetal
 ctest --test-dir build --output-on-failure
 ```
 
-CI enforces the `sfwa/qa` v0.2.0 embedded verification pipeline defined in
-`.sfwa-qa.toml`:
+CI enforces the `sfwa/qa` v0.3.0 embedded verification pipeline defined in
+`.sfwa-qa.toml` (with live OIDC status badges via `publish-badges.yml`):
 
 * 100% region, function, line, branch, and MC/DC structural coverage across
   `default`, `wide-float`, `no-libm`, and `no-libm-float` builds on x86-64 and

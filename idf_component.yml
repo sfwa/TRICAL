@@ -1,0 +1,41 @@
+version: "2.0.0-dev"
+description: >-
+  Real-time scale, bias, and alignment calibration library for tri-axial field
+  sensors (magnetometers and accelerometers) written in zero-allocation ISO C99.
+license: "MIT"
+url: "https://github.com/sfwa/TRICAL"
+repository: "https://github.com/sfwa/TRICAL.git"
+issues: "https://github.com/sfwa/TRICAL/issues"
+maintainers:
+  - "Ben Dyer"
+tags:
+  - "magnetometer"
+  - "accelerometer"
+  - "calibration"
+  - "ellipsoid"
+  - "imu"
+  - "sensor"
+  - "embedded"
+dependencies:
+  idf:
+    version: ">=5.0.0"
+files:
+  exclude:
+    - ".ccsproject"
+    - ".cproject"
+    - ".github/**"
+    - ".project"
+    - ".settings/**"
+    - ".sfwa-qa.toml"
+    - "CHANGELOG.md"
+    - "CONTRIBUTING.md"
+    - "RELEASING.md"
+    - "cmake/**"
+    - "docs/**"
+    - "library.json"
+    - "python/**"
+    - "setup.py"
+    - "spec/**"
+    - "test/**"
+    - "tools/**"
+    - "zephyr/**"

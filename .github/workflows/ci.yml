@@ -17,10 +17,21 @@ concurrency:
 
 jobs:
   qa:
-    uses: sfwa/qa/.github/workflows/embedded-qa.yml@v0.2.0
+    uses: sfwa/qa/.github/workflows/embedded-qa.yml@v0.3.0
     with:
       manifest: .sfwa-qa.toml
       coverage_configs: '["default", "wide-float", "no-libm", "no-libm-float"]'
+
+  badges:
+    needs: qa
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.qa.result != 'cancelled' && needs.qa.result != 'skipped' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: sfwa/qa/.github/workflows/publish-badges.yml@v0.3.0
+    with:
+      manifest: .sfwa-qa.toml
+      qa_result: ${{ needs.qa.result }}
 
   sanitizers:
     name: Assertions, address and undefined behaviour sanitizers
@@ -57,8 +68,80 @@ jobs:
         env:
           TRICAL_LIBRARY: ${{ github.workspace }}/build/libTRICAL.so
 
+  esp32:
+    name: ESP-IDF build (${{ matrix.target }})
+    runs-on: ubuntu-24.04
+    container:
+      image: espressif/idf:v5.4
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [esp32s3, esp32c6]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pack ESP-IDF component manifest
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory '*'
+          . "$IDF_PATH/export.sh"
+          rm -rf /tmp/compote-dist /tmp/esp32-comp
+          compote component pack --name trical --dest-dir /tmp/compote-dist
+          mkdir -p /tmp/esp32-comp/trical
+          tar -xzf /tmp/compote-dist/trical_*.tgz -C /tmp/esp32-comp/trical
+
+      - name: Build ESP-IDF smoke application
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory '*'
+          . "$IDF_PATH/export.sh"
+          app_dir=/tmp/esp32-smoke
+          rm -rf "$app_dir"
+          mkdir -p "$app_dir/main"
+          cat > "$app_dir/CMakeLists.txt" <<'EOF'
+          cmake_minimum_required(VERSION 3.16)
+          include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+          project(trical_esp32_smoke)
+          EOF
+          cat > "$app_dir/main/CMakeLists.txt" <<'EOF'
+          idf_component_register(SRCS "main.c" INCLUDE_DIRS ".")
+          EOF
+          cat > "$app_dir/main/idf_component.yml" <<'EOF'
+          dependencies:
+            sfwa/trical:
+              override_path: "/tmp/esp32-comp/trical"
+          EOF
+          cat > "$app_dir/main/main.c" <<'EOF'
+          #include <stddef.h>
+          #include <stdio.h>
+          #include "TRICAL.h"
+
+          static TRICAL_instance_t cal;
+
+          void app_main(void)
+          {
+              float raw[3] = { 50.0f, 1.0f, -2.0f };
+              float out[3] = { 0.0f, 0.0f, 0.0f };
+              TRICAL_init(&cal);
+              TRICAL_norm_set(&cal, 50.0f);
+              TRICAL_noise_set(&cal, 1.0f);
+              TRICAL_estimate_update(&cal, raw, NULL);
+              TRICAL_measurement_calibrate(&cal, raw, out);
+              printf("cal=%.2f,%.2f,%.2f n=%u\n",
+                     (double)out[0], (double)out[1], (double)out[2],
+                     TRICAL_measurement_count_get(&cal));
+          }
+          EOF
+          cd "$app_dir"
+          idf.py set-target "${{ matrix.target }}"
+          idf.py build
+
   version:
-    name: Version header, CMake package, Python metadata and release tag agree
+    name: Version header, CMake package, Python and registry metadata agree
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -80,11 +163,24 @@ jobs:
           cmake --build build-installed --parallel
           ctest --test-dir build-installed --output-on-failure
 
-      - name: Verify Python setup.py version and release tag
+      - name: Verify Python setup.py, registry manifests, and release tag
         run: |
           version=$(sed -n 's/^#define TRICAL_VERSION_STRING "\(.*\)"$/\1/p' include/TRICAL.h)
           pyver=$(python3 setup.py --version)
           echo "Version header: $version (Python PEP 440: $pyver)"
+          python3 - "$version" <<'PY'
+          import json, re, sys
+          expected = sys.argv[1]
+          with open("library.json", encoding="utf-8") as f:
+              pio = json.load(f)
+          if pio.get("version") != expected:
+              sys.exit(f"library.json version {pio.get('version')!r} != {expected!r}")
+          with open("idf_component.yml", encoding="utf-8") as f:
+              text = f.read()
+          m = re.search(r'^version:\s*"?([^"\s]+)"?\s*$', text, re.MULTILINE)
+          if not m or m.group(1) != expected:
+              sys.exit(f"idf_component.yml version {m.group(1) if m else None!r} != {expected!r}")
+          PY
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
               echo "::error::Tag ${GITHUB_REF_NAME} does not match TRICAL_VERSION_STRING ${version}"

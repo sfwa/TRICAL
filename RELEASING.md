@@ -86,10 +86,10 @@ supported until CI tests it, and a release notes when one is added.
 | Language | C99 (`-std=c99`, C++-includable via `extern "C"`) |
 | Wide-sum precision | `TRICAL_WIDE_TYPE=double` (default) and `TRICAL_WIDE_TYPE=float`, with and without `TRICAL_NO_LIBM` |
 | Host compilers | GCC and Clang on Ubuntu 24.04 (`x86_64` and `arm64`), Debug and Release, plus GCC ASan+UBSan |
-| Embedded target | ARM Cortex-M7 (`arm-none-eabi-gcc`) verified under QEMU (`DIV_0_TRP` and `UNALIGN_TRP`) |
+| Embedded target | ARM Cortex-M7 (`arm-none-eabi-gcc`) verified under QEMU (`DIV_0_TRP` and `UNALIGN_TRP`); ESP32-S3 and ESP32-C6 with ESP-IDF v5.4 |
 | Python | Python 3 on Ubuntu 24.04 |
 | CMake | 3.10 or newer |
-| QA & static analysis | `sfwa/qa` v0.2.0: 100% region/line/branch/MC/DC coverage across all 4 configs, strict MISRA-C:2012, bidirectional requirements traceability, DO-332, and DAL A scorecard |
+| QA & static analysis | `sfwa/qa` v0.3.0: 100% region/line/branch/MC/DC coverage across all 4 configs, strict MISRA-C:2012, bidirectional requirements traceability, DO-332, live status badges, and DAL A scorecard |
 
 Raising a minimum in this table is a major change; adding a compiler or target
 is a minor change.
@@ -169,8 +169,11 @@ have passed:
    - set the version in [`include/TRICAL.h`](include/TRICAL.h):
      `TRICAL_VERSION_MAJOR`, `_MINOR`, `_PATCH`, `TRICAL_VERSION_PRERELEASE`
      (`"rc.1"` for a candidate, `""` for a release) and `TRICAL_VERSION_STRING`
-     to match. Both CMake and `setup.py` read the version from this header,
-     and CMake refuses to configure if the string and numbers disagree;
+     to match, and update `"version"` in [`library.json`](library.json) and
+     `version:` in [`idf_component.yml`](idf_component.yml) to the same string.
+     Both CMake and `setup.py` read the version from this header, CMake refuses
+     to configure if the string and numbers disagree, and CI checks that the
+     registry manifests agree;
    - rename `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) to
      `## [X.Y.Z] - YYYY-MM-DD` (or `X.Y.Z-rc.N`) and start a new empty
      `## [Unreleased]`;
@@ -188,8 +191,9 @@ have passed:
    Curate the release notes from the changelog section, adding numerical
    changes, Cortex-M resource deltas, known limitations, migration guidance,
    and contributors.
-5. On `master`, open a PR setting `include/TRICAL.h` to the next planned
-   version with `TRICAL_VERSION_PRERELEASE "dev"`.
+5. On `master`, open a PR setting `include/TRICAL.h`, `library.json`, and
+   `idf_component.yml` to the next planned version with
+   `TRICAL_VERSION_PRERELEASE "dev"`.
 
 A published tag is never moved, deleted and re-created, or force-pushed. A
 mistake in a release is fixed by the next release.

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://raw.githubusercontent.com/platformio/platformio-core/master/platformio/assets/schema/library.json",
+  "name": "TRICAL",
+  "version": "2.0.0-dev",
+  "description": "Real-time scale, bias, and alignment calibration library for tri-axial field sensors (magnetometers and accelerometers) in zero-allocation ISO C99.",
+  "keywords": [
+    "magnetometer",
+    "accelerometer",
+    "calibration",
+    "ellipsoid",
+    "hard-iron",
+    "soft-iron",
+    "imu",
+    "sensor",
+    "embedded"
+  ],
+  "homepage": "https://github.com/sfwa/TRICAL",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sfwa/TRICAL.git"
+  },
+  "authors": [
+    {
+      "name": "Ben Dyer",
+      "url": "https://github.com/sfwa",
+      "maintainer": true
+    }
+  ],
+  "license": "MIT",
+  "frameworks": "*",
+  "platforms": "*",
+  "headers": "TRICAL.h",
+  "build": {
+    "includeDir": "include",
+    "srcDir": "src"
+  },
+  "export": {
+    "include": [
+      "include/*",
+      "src/*",
+      "library.json",
+      "LICENSE",
+      "README.md"
+    ]
+  }
+}

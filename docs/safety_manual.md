@@ -4,7 +4,7 @@
 > This document defines the usage domain, environmental assumptions, resource bounds,
 > defensive preconditions, and integrator responsibilities for **sfwa/TRICAL** (real-time
 > tri-axial field sensor scale, bias, and alignment calibration library). It supports
-> upstream pre-qualification evidence generation via `sfwa/qa` v0.2.0. Final
+> upstream pre-qualification evidence generation via `sfwa/qa` v0.3.0. Final
 > certification credit for any target aircraft or system remains the responsibility of
 > the certification applicant / system integrator.
 

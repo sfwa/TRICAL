@@ -11,7 +11,21 @@ calibration estimates, convergence, or outlier rejection).
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- Embedded registry metadata for ESP-IDF (`idf_component.yml`, `Kconfig`, and
+  dual-mode `CMakeLists.txt`), PlatformIO (`library.json`), and Zephyr
+  (`zephyr/module.yml`, `zephyr/Kconfig`, `zephyr/CMakeLists.txt`), plus
+  automated `sfwa/trical` / `sfwa/TRICAL` release publishing
+  (`.github/workflows/publish.yml`).
+- ESP-IDF v5.4 CI builds (`esp32s3` and `esp32c6`) and `compote` component
+  packaging checks, plus CI version synchronization checks for `library.json`
+  and `idf_component.yml`.
+- Live `sfwa/qa` status badges in `README.md` published via GitHub OIDC.
+
+### Changed
+
+- Upgraded the `sfwa/qa` verification workflow from `v0.2.0` to `v0.3.0`.
 
 ## [2.0.0-rc.1] - 2026-12-08
 
