@@ -8,6 +8,7 @@
 # (empty for a release), and fails the configure if _STRING is not
 # MAJOR.MINOR.PATCH followed by -PRERELEASE when there is one.
 function(read_version header prefix version_var prerelease_var)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${header}")
     file(STRINGS "${header}" lines REGEX "^#define ${prefix}_VERSION_")
     foreach(part MAJOR MINOR PATCH)
         if(NOT lines MATCHES "#define ${prefix}_VERSION_${part} ([0-9]+)")
