@@ -28,6 +28,7 @@ files:
     - ".settings/**"
     - ".sfwa-qa.toml"
     - "CHANGELOG.md"
+    - "CITATION.cff"
     - "CONTRIBUTING.md"
     - "RELEASING.md"
     - "cmake/**"
