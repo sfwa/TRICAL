@@ -85,12 +85,14 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Pack ESP-IDF component manifest
-        if: matrix.target == 'esp32s3'
         run: |
           set -euo pipefail
           git config --global --add safe.directory '*'
           . "$IDF_PATH/export.sh"
+          rm -rf /tmp/compote-dist /tmp/esp32-comp
           compote component pack --name trical --dest-dir /tmp/compote-dist
+          mkdir -p /tmp/esp32-comp/trical
+          tar -xzf /tmp/compote-dist/trical_*.tgz -C /tmp/esp32-comp/trical
 
       - name: Build ESP-IDF smoke application
         run: |
@@ -108,10 +110,10 @@ jobs:
           cat > "$app_dir/main/CMakeLists.txt" <<'EOF'
           idf_component_register(SRCS "main.c" INCLUDE_DIRS ".")
           EOF
-          cat > "$app_dir/main/idf_component.yml" <<EOF
+          cat > "$app_dir/main/idf_component.yml" <<'EOF'
           dependencies:
             sfwa/trical:
-              override_path: "${GITHUB_WORKSPACE}"
+              override_path: "/tmp/esp32-comp/trical"
           EOF
           cat > "$app_dir/main/main.c" <<'EOF'
           #include <stddef.h>
