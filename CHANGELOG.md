@@ -11,7 +11,11 @@ calibration estimates, convergence, or outlier rejection).
 
 ## [Unreleased]
 
-Work toward `2.0.0`, the first numbered release of TRICAL version 2.
+Nothing yet.
+
+## [2.0.0-rc.1] - 2026-12-08
+
+The first candidate for `2.0.0`, the first numbered release of TRICAL version 2.
 
 ### Changed
 

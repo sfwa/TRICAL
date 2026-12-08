@@ -14,8 +14,13 @@ per-sample path, and an optional `libm`-free build (`TRICAL_NO_LIBM=ON`).
 TRICAL uses [Semantic Versioning](https://semver.org), sharing the same
 release process as [UKF](https://github.com/sfwa/ukf) and
 [NMPC](https://github.com/sfwa/nmpc). Version numbers start at 2 (the earlier
-UKF-based implementation counts as version 1). `master` carries `2.0.0-dev`,
-the work towards `2.0.0`. Once there is a release or release candidate,
+UKF-based implementation counts as version 1). This is `2.0.0-rc.1`, the
+first candidate for version `2.0.0`. A candidate is for trying against your
+own project before the release: pin it by its tag, `v2.0.0-rc.1`, and report
+anything that breaks. Blockers found are fixed in a further candidate, and
+`2.0.0` is made from the last candidate without one
+([the path to 2.0.0](RELEASING.md#the-path-to-200)). Once there is a release,
+use the [latest release](https://github.com/sfwa/TRICAL/releases/latest) and
 [pin it by its tag](RELEASING.md#using-a-release).
 
 - [RELEASING.md](RELEASING.md): the compatibility contract (C99 source
