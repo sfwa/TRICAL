@@ -9,10 +9,22 @@ _deps/
 
 # Build output
 build/
+build-*/
+build-qdp.tar.gz
+qdp-inputs/
+compile_commands.json
 *.dylib
 *.so
 *.dll
 *.a
+*.o
+*.elf
+*.profraw
+*.profdata
+*.gcno
+*.gcda
+*.su
+*.ci
 test/src/
 test/tmp/
 Debug/

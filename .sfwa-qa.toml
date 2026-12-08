@@ -1,0 +1,216 @@
+schema_version = 1
+
+[project]
+name = "sfwa/TRICAL"
+languages = ["c99"]
+sources = [
+  "include/**/*.h",
+  "src/**/*.h",
+  "src/**/*.c",
+]
+exclude = []
+
+[build]
+cmake_args = [
+  "-DTRICAL_WARNINGS_AS_ERRORS=ON",
+]
+
+[coverage]
+mode = "strict"
+runner = "executable_target"
+target = "unittest"
+mcdc = true
+min_region = 100.0
+min_line = 100.0
+min_branch = 100.0
+min_mcdc = 100.0
+baseline = "docs/coverage_baseline.json"
+baseline_md = "docs/coverage_baseline.md"
+require_all_sources_mapped = true
+cmake_args = [
+  "-DTRICAL_DISABLE_ASSERTS=ON",
+]
+
+[[coverage.configs]]
+name = "default"
+description = "Unit test suite with double-precision wide sums (TRICAL_WIDE_TYPE=double, NDEBUG)"
+cmake_args = ["-DTRICAL_WIDE_TYPE=double"]
+
+[[coverage.configs]]
+name = "wide-float"
+description = "Unit test suite with single-precision wide sums (TRICAL_WIDE_TYPE=float, NDEBUG)"
+cmake_args = ["-DTRICAL_WIDE_TYPE=float"]
+
+[[coverage.configs]]
+name = "no-libm"
+description = "Unit test suite with double-precision wide sums and TRICAL_NO_LIBM=ON (NDEBUG)"
+cmake_args = ["-DTRICAL_WIDE_TYPE=double", "-DTRICAL_NO_LIBM=ON"]
+
+[[coverage.configs]]
+name = "no-libm-float"
+description = "Unit test suite with single-precision wide sums and TRICAL_NO_LIBM=ON (NDEBUG)"
+cmake_args = ["-DTRICAL_WIDE_TYPE=float", "-DTRICAL_NO_LIBM=ON"]
+
+[misra]
+mode = "strict"
+c_standard = "c2012"
+cpp_standard = "none"
+deviations = "docs/misra_deviations.toml"
+fail_on_stale_deviations = true
+require_all_sources_analyzed = true
+cppcheck_platform = "arm32-wchar_t4"
+cmake_args = [
+  "-DTRICAL_BUILD_SHARED=OFF",
+  "-DTRICAL_BUILD_TESTS=OFF",
+]
+
+[host_tests]
+[[host_tests.matrix]]
+name = "gcc-debug-double"
+compiler = "gcc"
+build_type = "Debug"
+cmake_args = ["-DTRICAL_WIDE_TYPE=double"]
+
+[[host_tests.matrix]]
+name = "gcc-release-double"
+compiler = "gcc"
+build_type = "Release"
+cmake_args = ["-DTRICAL_WIDE_TYPE=double"]
+
+[[host_tests.matrix]]
+name = "gcc-release-float"
+compiler = "gcc"
+build_type = "Release"
+cmake_args = ["-DTRICAL_WIDE_TYPE=float"]
+
+[[host_tests.matrix]]
+name = "clang-debug-float"
+compiler = "clang"
+build_type = "Debug"
+cmake_args = ["-DTRICAL_WIDE_TYPE=float"]
+
+[[host_tests.matrix]]
+name = "clang-release-double"
+compiler = "clang"
+build_type = "Release"
+cmake_args = ["-DTRICAL_WIDE_TYPE=double"]
+
+[[host_tests.matrix]]
+name = "gcc-release-no-libm"
+compiler = "gcc"
+build_type = "Release"
+cmake_args = ["-DTRICAL_WIDE_TYPE=double", "-DTRICAL_NO_LIBM=ON"]
+
+[[host_tests.matrix]]
+name = "clang-debug-no-libm-float"
+compiler = "clang"
+build_type = "Debug"
+cmake_args = ["-DTRICAL_WIDE_TYPE=float", "-DTRICAL_NO_LIBM=ON"]
+
+[embedded]
+enabled = true
+name = "cortex-m7"
+c_compiler = "arm-none-eabi-gcc"
+cxx_compiler = "arm-none-eabi-g++"
+nm_tool = "arm-none-eabi-nm"
+c_flags = "-mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard -O2 -DNDEBUG -fno-math-errno"
+cxx_flags = "-mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard -O2 -DNDEBUG -fno-math-errno"
+cmake_args = [
+  "-DTRICAL_BUILD_SHARED=OFF",
+  "-DTRICAL_BUILD_TESTS=OFF",
+  "-DTRICAL_DISABLE_ASSERTS=ON",
+]
+build_targets = ["TRICALstatic"]
+artifacts = [
+  "libTRICALstatic.a",
+]
+forbidden_profiles = [
+  "zero-heap",
+  "no-exceptions",
+  "no-double-softfloat",
+  "no-libm",
+]
+
+[resources]
+enabled = true
+size_tool = "arm-none-eabi-size"
+readelf_tool = "arm-none-eabi-readelf"
+forbid_dynamic_stack = true
+forbid_recursion = true
+forbid_unbounded_calls = true
+max_function_stack_bytes = 3584
+max_call_path_stack_bytes = 4608
+max_flash_bytes = 36864
+max_ram_bytes = 0
+
+[resources.external_stack_bounds]
+# Verified via arm-none-eabi-objdump disassembly of newlib thumb/v7e-m+dp/hard/libc.a:
+# memcpy = 0 B (leaf), memset = 12 B (leaf, pushes {r4, r5, lr}), memcmp = 8 B (leaf, pushes {r4, r5}).
+# Conservative 16 B AAPCS-aligned upper bounds applied to each leaf libc helper.
+memcpy = 16
+memset = 16
+memcmp = 16
+
+[prequal]
+spdx_license = "MIT"
+safety_manual = "docs/safety_manual.md"
+spec_files = ["spec/**"]
+test_files = ["test/**"]
+opr_safety_labels = ["safety-impact", "bug", "defect", "critical"]
+
+[trace]
+enabled = true
+specs = ["spec/reqs/*.toml"]
+test_files = ["test/**/*.c", "test/**/*.cpp"]
+test_exclude = ["test/benchmark.c"]
+require_robustness_tests = true
+require_all_sources_traced = true
+require_all_tests_traced = true
+
+[target_test]
+enabled = true
+mode = "qemu_cortex_m"
+machine = "mps2-an500"
+cpu = "cortex-m7"
+c_flags = "-mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard -O2 -DNDEBUG -fno-math-errno -ffunction-sections -fdata-sections"
+cxx_flags = "-mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard -O2 -DNDEBUG -fno-math-errno -ffunction-sections -fdata-sections"
+cmake_args = [
+  "-DTRICAL_BUILD_SHARED=OFF",
+  "-DTRICAL_BUILD_TESTS=OFF",
+  "-DTRICAL_DISABLE_ASSERTS=ON",
+]
+library_targets = ["TRICALstatic"]
+include_dirs = ["include", "src"]
+test_sources = [
+  "test/test_target_baremetal.c",
+]
+trap_unaligned = true
+trap_div_zero = true
+use_rdimon = true
+max_stack_hwm_bytes = 8192
+timeout_seconds = 120
+
+[coupling]
+enabled = true
+require_all_controls_covered = true
+forbid_mutable_globals = true
+cmake_args = [
+  "-DTRICAL_BUILD_SHARED=OFF",
+  "-DTRICAL_BUILD_TESTS=OFF",
+  "-DTRICAL_DISABLE_ASSERTS=ON",
+]
+
+[do332]
+enabled = true
+deactivated_code = "docs/deactivated_code.toml"
+forbid_rtti = true
+forbid_exceptions = true
+forbid_dynamic_cast = true
+forbid_multiple_inheritance = true
+forbid_init_array = true
+max_inheritance_depth = 0
+fail_on_undocumented_ifdefs = true
+fail_on_stale_deactivated = true
+
+[scorecard]
+default_dal = "A"

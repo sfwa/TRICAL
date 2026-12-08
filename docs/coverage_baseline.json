@@ -1,0 +1,1122 @@
+{
+  "schema_version": 1,
+  "counting_rules_version": 2,
+  "counting_rules": "per-instantiation-v2",
+  "project": "sfwa/TRICAL",
+  "suite": "unit",
+  "toolchain": "clang",
+  "mcdc_enabled": true,
+  "statement_policy": "per-instantiation",
+  "branch_policy": "per-instantiation",
+  "mcdc_policy": "per-instantiation",
+  "git_commit": "89a163b",
+  "compiler": "Ubuntu clang version 20.1.2 (0ubuntu1~24.04.3)",
+  "llvm_cov": "Ubuntu LLVM version 20.1.2",
+  "primary_config": "default",
+  "configs": {
+    "default": {
+      "description": "Unit test suite with double-precision wide sums (TRICAL_WIDE_TYPE=double, NDEBUG)",
+      "defines": [],
+      "ldflags": [],
+      "totals": {
+        "regions": {
+          "count": 1134,
+          "covered": 1134,
+          "missed": 0,
+          "percent": 100.0
+        },
+        "functions": {
+          "count": 63,
+          "covered": 63,
+          "missed": 0,
+          "percent": 100.0
+        },
+        "instantiations": {
+          "count": 63,
+          "covered": 63,
+          "missed": 0,
+          "percent": 100.0
+        },
+        "lines": {
+          "count": 1930,
+          "covered": 1930,
+          "missed": 0,
+          "percent": 100.0
+        },
+        "branches": {
+          "count": 720,
+          "covered": 720,
+          "missed": 0,
+          "percent": 100.0
+        },
+        "mcdc": {
+          "count": 121,
+          "covered": 121,
+          "missed": 0,
+          "percent": 100.0
+        }
+      },
+      "files": [
+        {
+          "file": "include/TRICAL.h",
+          "regions": {
+            "count": 11,
+            "covered": 11,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "instantiations": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "lines": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "branches": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "mcdc": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "mcdc_decisions": {
+            "total": 0,
+            "fully_covered": 0,
+            "partially_covered": 0,
+            "uncovered": 0
+          }
+        },
+        {
+          "file": "src/TRICAL.c",
+          "regions": {
+            "count": 261,
+            "covered": 261,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 20,
+            "covered": 20,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "instantiations": {
+            "count": 20,
+            "covered": 20,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "lines": {
+            "count": 346,
+            "covered": 346,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "branches": {
+            "count": 162,
+            "covered": 162,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "mcdc": {
+            "count": 50,
+            "covered": 50,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "mcdc_decisions": {
+            "total": 20,
+            "fully_covered": 20,
+            "partially_covered": 0,
+            "uncovered": 0
+          }
+        },
+        {
+          "file": "src/fit.c",
+          "regions": {
+            "count": 739,
+            "covered": 739,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 35,
+            "covered": 35,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "instantiations": {
+            "count": 35,
+            "covered": 35,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "lines": {
+            "count": 1441,
+            "covered": 1441,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "branches": {
+            "count": 524,
+            "covered": 524,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "mcdc": {
+            "count": 71,
+            "covered": 71,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "mcdc_decisions": {
+            "total": 32,
+            "fully_covered": 32,
+            "partially_covered": 0,
+            "uncovered": 0
+          }
+        },
+        {
+          "file": "src/fit.h",
+          "regions": {
+            "count": 65,
+            "covered": 65,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "instantiations": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "lines": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "branches": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "mcdc": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "mcdc_decisions": {
+            "total": 0,
+            "fully_covered": 0,
+            "partially_covered": 0,
+            "uncovered": 0
+          }
+        },
+        {
+          "file": "src/linalg.h",
+          "regions": {
+            "count": 58,
+            "covered": 58,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 8,
+            "covered": 8,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "instantiations": {
+            "count": 8,
+            "covered": 8,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "lines": {
+            "count": 143,
+            "covered": 143,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "branches": {
+            "count": 34,
+            "covered": 34,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "mcdc": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "mcdc_decisions": {
+            "total": 0,
+            "fully_covered": 0,
+            "partially_covered": 0,
+            "uncovered": 0
+          }
+        }
+      ],
+      "mcdc_decisions_summary": {
+        "total": 52,
+        "fully_covered": 52,
+        "partially_covered": 0,
+        "uncovered": 0
+      }
+    },
+    "wide-float": {
+      "description": "Unit test suite with single-precision wide sums (TRICAL_WIDE_TYPE=float, NDEBUG)",
+      "defines": [],
+      "ldflags": [],
+      "totals": {
+        "regions": {
+          "count": 1131,
+          "covered": 1131,
+          "missed": 0,
+          "percent": 100.0
+        },
+        "functions": {
+          "count": 63,
+          "covered": 63,
+          "missed": 0,
+          "percent": 100.0
+        },
+        "instantiations": {
+          "count": 63,
+          "covered": 63,
+          "missed": 0,
+          "percent": 100.0
+        },
+        "lines": {
+          "count": 1930,
+          "covered": 1930,
+          "missed": 0,
+          "percent": 100.0
+        },
+        "branches": {
+          "count": 718,
+          "covered": 718,
+          "missed": 0,
+          "percent": 100.0
+        },
+        "mcdc": {
+          "count": 119,
+          "covered": 119,
+          "missed": 0,
+          "percent": 100.0
+        }
+      },
+      "files": [
+        {
+          "file": "include/TRICAL.h",
+          "regions": {
+            "count": 12,
+            "covered": 12,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "instantiations": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "lines": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "branches": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "mcdc": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "mcdc_decisions": {
+            "total": 0,
+            "fully_covered": 0,
+            "partially_covered": 0,
+            "uncovered": 0
+          }
+        },
+        {
+          "file": "src/TRICAL.c",
+          "regions": {
+            "count": 261,
+            "covered": 261,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 20,
+            "covered": 20,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "instantiations": {
+            "count": 20,
+            "covered": 20,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "lines": {
+            "count": 346,
+            "covered": 346,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "branches": {
+            "count": 162,
+            "covered": 162,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "mcdc": {
+            "count": 50,
+            "covered": 50,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "mcdc_decisions": {
+            "total": 20,
+            "fully_covered": 20,
+            "partially_covered": 0,
+            "uncovered": 0
+          }
+        },
+        {
+          "file": "src/fit.c",
+          "regions": {
+            "count": 735,
+            "covered": 735,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 35,
+            "covered": 35,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "instantiations": {
+            "count": 35,
+            "covered": 35,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "lines": {
+            "count": 1441,
+            "covered": 1441,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "branches": {
+            "count": 522,
+            "covered": 522,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "mcdc": {
+            "count": 69,
+            "covered": 69,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "mcdc_decisions": {
+            "total": 31,
+            "fully_covered": 31,
+            "partially_covered": 0,
+            "uncovered": 0
+          }
+        },
+        {
+          "file": "src/fit.h",
+          "regions": {
+            "count": 65,
+            "covered": 65,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "instantiations": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "lines": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "branches": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "mcdc": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "mcdc_decisions": {
+            "total": 0,
+            "fully_covered": 0,
+            "partially_covered": 0,
+            "uncovered": 0
+          }
+        },
+        {
+          "file": "src/linalg.h",
+          "regions": {
+            "count": 58,
+            "covered": 58,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 8,
+            "covered": 8,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "instantiations": {
+            "count": 8,
+            "covered": 8,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "lines": {
+            "count": 143,
+            "covered": 143,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "branches": {
+            "count": 34,
+            "covered": 34,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "mcdc": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "mcdc_decisions": {
+            "total": 0,
+            "fully_covered": 0,
+            "partially_covered": 0,
+            "uncovered": 0
+          }
+        }
+      ],
+      "mcdc_decisions_summary": {
+        "total": 51,
+        "fully_covered": 51,
+        "partially_covered": 0,
+        "uncovered": 0
+      }
+    },
+    "no-libm": {
+      "description": "Unit test suite with double-precision wide sums and TRICAL_NO_LIBM=ON (NDEBUG)",
+      "defines": [],
+      "ldflags": [],
+      "totals": {
+        "regions": {
+          "count": 1158,
+          "covered": 1158,
+          "missed": 0,
+          "percent": 100.0
+        },
+        "functions": {
+          "count": 65,
+          "covered": 65,
+          "missed": 0,
+          "percent": 100.0
+        },
+        "instantiations": {
+          "count": 65,
+          "covered": 65,
+          "missed": 0,
+          "percent": 100.0
+        },
+        "lines": {
+          "count": 1995,
+          "covered": 1995,
+          "missed": 0,
+          "percent": 100.0
+        },
+        "branches": {
+          "count": 736,
+          "covered": 736,
+          "missed": 0,
+          "percent": 100.0
+        },
+        "mcdc": {
+          "count": 121,
+          "covered": 121,
+          "missed": 0,
+          "percent": 100.0
+        }
+      },
+      "files": [
+        {
+          "file": "include/TRICAL.h",
+          "regions": {
+            "count": 11,
+            "covered": 11,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "instantiations": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "lines": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "branches": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "mcdc": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "mcdc_decisions": {
+            "total": 0,
+            "fully_covered": 0,
+            "partially_covered": 0,
+            "uncovered": 0
+          }
+        },
+        {
+          "file": "src/TRICAL.c",
+          "regions": {
+            "count": 261,
+            "covered": 261,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 20,
+            "covered": 20,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "instantiations": {
+            "count": 20,
+            "covered": 20,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "lines": {
+            "count": 346,
+            "covered": 346,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "branches": {
+            "count": 162,
+            "covered": 162,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "mcdc": {
+            "count": 50,
+            "covered": 50,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "mcdc_decisions": {
+            "total": 20,
+            "fully_covered": 20,
+            "partially_covered": 0,
+            "uncovered": 0
+          }
+        },
+        {
+          "file": "src/fit.c",
+          "regions": {
+            "count": 763,
+            "covered": 763,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 37,
+            "covered": 37,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "instantiations": {
+            "count": 37,
+            "covered": 37,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "lines": {
+            "count": 1508,
+            "covered": 1508,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "branches": {
+            "count": 540,
+            "covered": 540,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "mcdc": {
+            "count": 71,
+            "covered": 71,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "mcdc_decisions": {
+            "total": 32,
+            "fully_covered": 32,
+            "partially_covered": 0,
+            "uncovered": 0
+          }
+        },
+        {
+          "file": "src/fit.h",
+          "regions": {
+            "count": 65,
+            "covered": 65,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "instantiations": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "lines": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "branches": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "mcdc": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "mcdc_decisions": {
+            "total": 0,
+            "fully_covered": 0,
+            "partially_covered": 0,
+            "uncovered": 0
+          }
+        },
+        {
+          "file": "src/linalg.h",
+          "regions": {
+            "count": 58,
+            "covered": 58,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 8,
+            "covered": 8,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "instantiations": {
+            "count": 8,
+            "covered": 8,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "lines": {
+            "count": 141,
+            "covered": 141,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "branches": {
+            "count": 34,
+            "covered": 34,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "mcdc": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "mcdc_decisions": {
+            "total": 0,
+            "fully_covered": 0,
+            "partially_covered": 0,
+            "uncovered": 0
+          }
+        }
+      ],
+      "mcdc_decisions_summary": {
+        "total": 52,
+        "fully_covered": 52,
+        "partially_covered": 0,
+        "uncovered": 0
+      }
+    },
+    "no-libm-float": {
+      "description": "Unit test suite with single-precision wide sums and TRICAL_NO_LIBM=ON (NDEBUG)",
+      "defines": [],
+      "ldflags": [],
+      "totals": {
+        "regions": {
+          "count": 1143,
+          "covered": 1143,
+          "missed": 0,
+          "percent": 100.0
+        },
+        "functions": {
+          "count": 64,
+          "covered": 64,
+          "missed": 0,
+          "percent": 100.0
+        },
+        "instantiations": {
+          "count": 64,
+          "covered": 64,
+          "missed": 0,
+          "percent": 100.0
+        },
+        "lines": {
+          "count": 1963,
+          "covered": 1963,
+          "missed": 0,
+          "percent": 100.0
+        },
+        "branches": {
+          "count": 726,
+          "covered": 726,
+          "missed": 0,
+          "percent": 100.0
+        },
+        "mcdc": {
+          "count": 119,
+          "covered": 119,
+          "missed": 0,
+          "percent": 100.0
+        }
+      },
+      "files": [
+        {
+          "file": "include/TRICAL.h",
+          "regions": {
+            "count": 12,
+            "covered": 12,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "instantiations": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "lines": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "branches": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "mcdc": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "mcdc_decisions": {
+            "total": 0,
+            "fully_covered": 0,
+            "partially_covered": 0,
+            "uncovered": 0
+          }
+        },
+        {
+          "file": "src/TRICAL.c",
+          "regions": {
+            "count": 261,
+            "covered": 261,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 20,
+            "covered": 20,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "instantiations": {
+            "count": 20,
+            "covered": 20,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "lines": {
+            "count": 346,
+            "covered": 346,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "branches": {
+            "count": 162,
+            "covered": 162,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "mcdc": {
+            "count": 50,
+            "covered": 50,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "mcdc_decisions": {
+            "total": 20,
+            "fully_covered": 20,
+            "partially_covered": 0,
+            "uncovered": 0
+          }
+        },
+        {
+          "file": "src/fit.c",
+          "regions": {
+            "count": 747,
+            "covered": 747,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 36,
+            "covered": 36,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "instantiations": {
+            "count": 36,
+            "covered": 36,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "lines": {
+            "count": 1474,
+            "covered": 1474,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "branches": {
+            "count": 530,
+            "covered": 530,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "mcdc": {
+            "count": 69,
+            "covered": 69,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "mcdc_decisions": {
+            "total": 31,
+            "fully_covered": 31,
+            "partially_covered": 0,
+            "uncovered": 0
+          }
+        },
+        {
+          "file": "src/fit.h",
+          "regions": {
+            "count": 65,
+            "covered": 65,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "instantiations": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "lines": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "branches": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "mcdc": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "mcdc_decisions": {
+            "total": 0,
+            "fully_covered": 0,
+            "partially_covered": 0,
+            "uncovered": 0
+          }
+        },
+        {
+          "file": "src/linalg.h",
+          "regions": {
+            "count": 58,
+            "covered": 58,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "functions": {
+            "count": 8,
+            "covered": 8,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "instantiations": {
+            "count": 8,
+            "covered": 8,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "lines": {
+            "count": 143,
+            "covered": 143,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "branches": {
+            "count": 34,
+            "covered": 34,
+            "missed": 0,
+            "percent": 100.0
+          },
+          "mcdc": {
+            "count": 0,
+            "covered": 0,
+            "missed": 0,
+            "percent": null
+          },
+          "mcdc_decisions": {
+            "total": 0,
+            "fully_covered": 0,
+            "partially_covered": 0,
+            "uncovered": 0
+          }
+        }
+      ],
+      "mcdc_decisions_summary": {
+        "total": 51,
+        "fully_covered": 51,
+        "partially_covered": 0,
+        "uncovered": 0
+      }
+    }
+  }
+}

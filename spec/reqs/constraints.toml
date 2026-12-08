@@ -1,0 +1,51 @@
+schema_version = 1
+
+# Architectural, Bare-Metal Resource, Precision & Pre-Qualification Constraints
+
+[[requirement]]
+id = "CON-001"
+level = "CON"
+title = "Bare-metal Cortex-M7 zero-heap, zero-exception, zero-libm, zero-double-softfloat constraint"
+text = "When compiled for Cortex-M7 (-mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard -O2 -DNDEBUG -fno-math-errno), libTRICALstatic.a shall contain zero dynamic-allocation symbols, zero exception/RTTI/.init_array symbols, zero double-precision soft-float helpers, and zero libm calls."
+rationale = "Guarantees deterministic bare-metal execution using hardware FPU instructions with minimal runtime dependencies."
+verification = ["test", "analysis"]
+test_types = ["normal"]
+spec_ref = "docs/safety_manual.md"
+
+[[requirement]]
+id = "CON-002"
+level = "CON"
+title = "Bounded static stack, acyclic call graph, zero mutable globals, and bounded instance size"
+text = "TRICAL shall exhibit zero dynamic stack frames, zero recursion cycles, zero indirect function calls, zero mutable global/static variables, static RAM = 0 B, sizeof(TRICAL_instance_t) <= 2048 B, and stay within configured Cortex-M7 Flash, per-function stack, and worst-case call-path stack budgets."
+rationale = "Enables static worst-case memory and stack verification and race-free caller-owned concurrency for airborne software."
+verification = ["analysis", "inspection"]
+spec_ref = "docs/safety_manual.md"
+
+[[requirement]]
+id = "CON-003"
+level = "CON"
+title = "Alignment-safe and divide-by-zero-safe target execution"
+text = "TRICAL shall execute cleanly on bare-metal Cortex-M7 with CCR.DIV_0_TRP and CCR.UNALIGN_TRP hardware traps enabled, without triggering HardFault, UsageFault, or stack overflow."
+rationale = "Eliminates unaligned memory access and integer divide-by-zero hazards on strict-alignment embedded processors."
+verification = ["test", "analysis"]
+test_types = ["normal", "robustness"]
+spec_ref = "docs/safety_manual.md"
+
+[[requirement]]
+id = "CON-004"
+level = "CON"
+title = "Dual-precision wide-type configuration and DO-178C deactivated-code accounting"
+text = "TRICAL shall build and achieve 100% structural coverage including MC/DC in both double (default) and float (wide-float) TRICAL_WIDE_TYPE configurations, with all non-guard conditional compilation directives documented in docs/deactivated_code.toml."
+rationale = "Satisfies DO-178C §6.4.4.3.d deactivated-code verification across supported MCU FPU precision tiers."
+verification = ["test", "analysis"]
+test_types = ["normal"]
+spec_ref = "docs/deactivated_code.toml"
+
+[[requirement]]
+id = "CON-005"
+level = "CON"
+title = "DO-330 pre-qualification boundary and integrator certification responsibilities"
+text = "Upstream QDP artifacts constitute AC 20-148 pre-qualification evidence only; the aircraft certification applicant remains responsible for system-level requirements allocation, target-hardware verification, WCET closure, DAL A source-to-object-code verification, and DO-330 tool qualification or independent review."
+rationale = "Establishes an explicit certification responsibility boundary between reusable upstream evidence and applicant-owned compliance findings."
+verification = ["inspection"]
+spec_ref = "docs/safety_manual.md"

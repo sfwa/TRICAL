@@ -167,6 +167,7 @@ struct Scenario {
 With measurements at independent random orientations, the estimate is as
 accurate as a batch maximum-likelihood fit to the same data.
 */
+/* @verifies REQ-FIT-011, REQ-FIT-015, REQ-FIT-017 [normal] */
 TEST(Accuracy, MatchesMaximumLikelihood) {
     struct Case {
         double noise;
@@ -208,6 +209,7 @@ TEST(Accuracy, MatchesMaximumLikelihood) {
 }
 
 /* The usual case: a sensor tumbling smoothly, a degree per sample */
+/* @verifies REQ-EST-001, REQ-FIT-011, REQ-FIT-017 [normal] */
 TEST(Accuracy, SmoothTumble) {
     for (int trial = 0; trial < 10; trial++) {
         Scenario s(2000 + trial, 1.0, 0.3, 0.1, 0.01);
@@ -218,6 +220,7 @@ TEST(Accuracy, SmoothTumble) {
 }
 
 /* Exact data, and the default settings: converges to working precision */
+/* @verifies REQ-FIT-011, REQ-FIT-015, REQ-FIT-017 [normal] */
 TEST(Accuracy, NoiseFree) {
     for (int trial = 0; trial < 10; trial++) {
         Scenario s(2100 + trial, 1.0, 0.3, 0.1, 0.0);
@@ -229,6 +232,7 @@ TEST(Accuracy, NoiseFree) {
 }
 
 /* Measurements in physical units (here microtesla) work just the same */
+/* @verifies REQ-API-005, REQ-FIT-012, REQ-FIT-017 [normal] */
 TEST(Accuracy, PhysicalUnits) {
     for (int trial = 0; trial < 10; trial++) {
         Scenario unit(2200 + trial, 1.0, 0.5, 0.1, 0.01);
@@ -243,6 +247,7 @@ TEST(Accuracy, PhysicalUnits) {
 }
 
 /* The noise setting only matters at the very start */
+/* @verifies REQ-API-006, REQ-FIT-012, REQ-FIT-017 [normal, robustness] */
 TEST(Accuracy, NoiseSettingIsNotCritical) {
     const float settings[] = { 1e-6f, 1e-3f, 1e-2f, 0.2f, 5.0f };
 
@@ -259,6 +264,7 @@ TEST(Accuracy, NoiseSettingIsNotCritical) {
 }
 
 /* The measurement noise is estimated from the data */
+/* @verifies REQ-API-007, REQ-FIT-017 [normal] */
 TEST(Accuracy, NoiseIsEstimated) {
     const double levels[] = { 0.001, 0.01, 0.03 };
 
@@ -283,6 +289,7 @@ TEST(Accuracy, NoiseIsEstimated) {
 }
 
 /* A bias several times the size of the field, and strong scale errors */
+/* @verifies REQ-FIT-011, REQ-FIT-013, REQ-FIT-014, REQ-FIT-016 [normal] */
 TEST(Accuracy, LargeBias) {
     for (int trial = 0; trial < 10; trial++) {
         Scenario s(2500 + trial, 1.0, 5.0, 0.25, 0.01);
@@ -293,6 +300,7 @@ TEST(Accuracy, LargeBias) {
 }
 
 /* A sensor that starts at rest learns nothing wrong while it waits */
+/* @verifies REQ-EST-005, REQ-EST-006, REQ-FIT-014 [normal] */
 TEST(Accuracy, RestThenTumble) {
     for (int trial = 0; trial < 10; trial++) {
         Scenario s(2600 + trial, 1.0, 0.3, 0.1, 0.01);
@@ -307,6 +315,7 @@ TEST(Accuracy, RestThenTumble) {
 }
 
 /* Nor does a calibrated sensor lose anything while at rest */
+/* @verifies REQ-EST-005, REQ-EST-006 [normal] */
 TEST(Accuracy, TumbleThenRest) {
     for (int trial = 0; trial < 10; trial++) {
         Scenario s(2700 + trial, 1.0, 0.3, 0.1, 0.01);
@@ -324,6 +333,7 @@ Turning about a single axis leaves part of the calibration undetermined: the
 estimate must stay sensible while that lasts, and come right once the sensor
 moves freely.
 */
+/* @verifies REQ-FIT-011, REQ-FIT-014, REQ-FIT-015 [normal] */
 TEST(Accuracy, TurnThenTumble) {
     const Vec3 axis = {{ 0.2, 0.1, 1.0 }};
 
@@ -340,6 +350,7 @@ TEST(Accuracy, TurnThenTumble) {
 }
 
 /* A long spell of turning about one axis does not undo a good calibration */
+/* @verifies REQ-FIT-014, REQ-FIT-015 [normal] */
 TEST(Accuracy, TumbleThenLongTurn) {
     const Vec3 axis = {{ 0.2, 0.1, 1.0 }};
 
@@ -361,6 +372,7 @@ does determine is found: the calibrated field has the right magnitude at the
 orientations the sensor has been in. What it does not is left near the
 initial estimate.
 */
+/* @verifies REQ-FIT-014, REQ-FIT-016 [normal] */
 TEST(Accuracy, TurnOnly) {
     const Vec3 axis = {{ 0.2, 0.1, 1.0 }};
 
@@ -381,6 +393,7 @@ contradict it, so what they do not determine is held firmly. (Noise would
 otherwise push that part of the estimate about by a tenth of the field norm
 and more, the measurements being unable to say that it is wrong.)
 */
+/* @verifies REQ-EST-003, REQ-FIT-014, REQ-FIT-015 [normal] */
 TEST(Accuracy, TurnOnlyKeepsGoodInitialEstimate) {
     const Vec3 axis = {{ 0.2, 0.1, 1.0 }};
     const double noises[] = { 0.002, 0.01, 0.03 };
@@ -405,6 +418,7 @@ TEST(Accuracy, TurnOnlyKeepsGoodInitialEstimate) {
 }
 
 /* The same for readings from a small part of the ellipsoid */
+/* @verifies REQ-EST-003, REQ-FIT-014 [normal] */
 TEST(Accuracy, SmallCoverageKeepsGoodInitialEstimate) {
     const double noises[] = { 0.0005, 0.002, 0.01, 0.03 };
 
@@ -439,6 +453,7 @@ TEST(Accuracy, SmallCoverageKeepsGoodInitialEstimate) {
 }
 
 /* The same, with a bias several times the size of the field */
+/* @verifies REQ-FIT-013, REQ-FIT-014, REQ-FIT-016 [normal] */
 TEST(Accuracy, TurnOnlyWithLargeBias) {
     const Vec3 axis = {{ 0.2, 0.1, 1.0 }};
 
@@ -458,6 +473,7 @@ TEST(Accuracy, TurnOnlyWithLargeBias) {
 }
 
 /* Turns about two different axes leave less undetermined */
+/* @verifies REQ-FIT-014, REQ-FIT-015 [normal] */
 TEST(Accuracy, TurnsAboutTwoAxes) {
     const Vec3 first = {{ 0.2, 0.1, 1.0 }}, second = {{ 1.0, 0.3, -0.1 }};
 
@@ -477,6 +493,7 @@ the calibration, and must not be taken to: the estimate stays in the
 neighbourhood of the initial one. (An unregularised fit to such data gives
 a small ellipsoid hugging the arc, or worse.)
 */
+/* @verifies REQ-FIT-014, REQ-FIT-016 [robustness] */
 TEST(Accuracy, ShortNoisyArc) {
     const Vec3 axis = {{ 0.2, 0.1, 1.0 }};
 
@@ -499,6 +516,7 @@ A sensor whose readings are of a quite different size from the field norm is
 learned without being told, so long as the readings are accepted at all (see
 TRICAL_RANGE) and are far enough apart to be told from one another.
 */
+/* @verifies REQ-FIT-014, REQ-FIT-016, REQ-FIT-017 [normal] */
 TEST(Accuracy, ScaleFarFromInitialEstimate) {
     const double sizes[] = { 0.25, 0.4, 2.5, 5.0, 7.0 };
 
@@ -521,6 +539,7 @@ TEST(Accuracy, ScaleFarFromInitialEstimate) {
 }
 
 /* A slowly turning sensor: many samples per degree */
+/* @verifies REQ-EST-005, REQ-EST-006, REQ-FIT-017 [normal] */
 TEST(Accuracy, SlowTumble) {
     for (int trial = 0; trial < 4; trial++) {
         Scenario s(3000 + trial, 1.0, 0.3, 0.1, 0.01);
@@ -531,6 +550,7 @@ TEST(Accuracy, SlowTumble) {
 }
 
 /* A noisy sensor */
+/* @verifies REQ-FIT-015, REQ-FIT-017 [robustness] */
 TEST(Accuracy, HighNoise) {
     for (int trial = 0; trial < 10; trial++) {
         Scenario s(3100 + trial, 1.0, 0.3, 0.1, 0.05);
@@ -544,6 +564,7 @@ TEST(Accuracy, HighNoise) {
 With reference directions, a misalignment of the sensor is calibrated out as
 well: the calibrated readings match the field as a vector.
 */
+/* @verifies REQ-EST-006, REQ-FIT-010, REQ-FIT-017 [normal] */
 TEST(Accuracy, ReferenceCorrectsMisalignment) {
     for (int trial = 0; trial < 10; trial++) {
         Scenario s(3200 + trial, 1.0, 0.3, 0.1, 0.01);
@@ -559,6 +580,7 @@ TEST(Accuracy, ReferenceCorrectsMisalignment) {
 }
 
 /* Without a reference the misalignment is, necessarily, left in */
+/* @verifies REQ-EST-008, REQ-FIT-017 [normal] */
 TEST(Accuracy, NoReferenceLeavesMisalignment) {
     Scenario s(3300, 1.0, 0.3, 0.1, 0.01);
 
@@ -576,6 +598,7 @@ TEST(Accuracy, NoReferenceLeavesMisalignment) {
 }
 
 /* Errors in the reference average out */
+/* @verifies REQ-EST-006, REQ-FIT-010 [robustness] */
 TEST(Accuracy, ReferenceErrorsAverageOut) {
     for (int trial = 0; trial < 10; trial++) {
         Scenario s(3400 + trial, 1.0, 0.3, 0.1, 0.01);
@@ -595,6 +618,7 @@ TEST(Accuracy, ReferenceErrorsAverageOut) {
 The bias and the shape of the scale estimate come from the measurements
 alone: a reference, however bad, cannot affect them.
 */
+/* @verifies REQ-EST-006, REQ-FIT-010, REQ-FIT-017 [robustness] */
 TEST(Accuracy, ReferenceCannotAffectBiasOrShape) {
     Scenario with(3500, 1.0, 0.3, 0.1, 0.01);
     Scenario without(3500, 1.0, 0.3, 0.1, 0.01);
@@ -627,6 +651,7 @@ TEST(Accuracy, ReferenceCannotAffectBiasOrShape) {
 The variances reported by TRICAL_estimate_get_ext are realistic: compare
 them with the scatter of the estimates over many runs.
 */
+/* @verifies REQ-API-010, REQ-FIT-018, REQ-FIT-020 [normal] */
 TEST(Accuracy, ReportedVariances) {
     const int trials = 60;
     double sum_error2[TRICAL_STATE_DIM] = { 0 };
@@ -668,6 +693,7 @@ TEST(Accuracy, ReportedVariances) {
 }
 
 /* Before the data determine the calibration, the variances say so */
+/* @verifies REQ-API-010, REQ-FIT-018, REQ-FIT-020 [normal] */
 TEST(Accuracy, ReportedVariancesReflectCoverage) {
     Scenario s(3700, 1.0, 0.3, 0.1, 0.01);
     float bias[3], scale[9], early_bias[3], early_scale[9], late_bias[3],

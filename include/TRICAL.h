@@ -62,10 +62,12 @@ small. Defining TRICAL_WIDE_TYPE as `float` is supported for targets where
 double-precision arithmetic is unaffordable, at reduced accuracy. The
 library and all code that uses TRICAL_instance_t must agree on it.
 */
+/* @implements CON-004 */
 #ifndef TRICAL_WIDE_TYPE
 #define TRICAL_WIDE_TYPE double
 #endif
 
+/* @implements REQ-API-001, CON-002 */
 typedef struct {
     /* Expected magnitude of a calibrated measurement. */
     float field_norm;
@@ -180,6 +182,7 @@ If called on an instance that has already been initialized, TRICAL_init will
 reset that instance to its default state: a field norm of 1.0, a measurement
 noise of 1e-6, zero bias and zero scale error.
 */
+/* @implements REQ-API-001, REQ-API-002 */
 void TRICAL_init(TRICAL_instance_t *instance);
 
 /*
@@ -188,6 +191,7 @@ Discards everything `instance` has learned and resets its calibration
 estimate to zero bias and zero scale error. The field norm, measurement noise
 and measurement count are not affected.
 */
+/* @implements REQ-API-001, REQ-API-003 */
 void TRICAL_reset(TRICAL_instance_t *instance);
 
 /*
@@ -205,12 +209,14 @@ is not affected.
 A norm outside the range, or one for which the scale estimate could not be
 represented, is ignored.
 */
+/* @implements REQ-API-004, REQ-API-005 */
 void TRICAL_norm_set(TRICAL_instance_t *instance, float norm);
 
 /*
 TRICAL_norm_get:
 Returns the expected field norm (magnitude) of `instance`.
 */
+/* @implements REQ-API-004, REQ-API-005 */
 float TRICAL_norm_get(const TRICAL_instance_t *instance);
 
 /*
@@ -226,12 +232,14 @@ here, limited to between 3% and 5% of the field magnitude. The assumed noise
 level determines how strongly the estimate is held to its initial value where
 the measurements received so far do not determine it.
 */
+/* @implements REQ-API-004, REQ-API-006 */
 void TRICAL_noise_set(TRICAL_instance_t *instance, float noise);
 
 /*
 TRICAL_noise_get:
 Returns the value set by TRICAL_noise_set.
 */
+/* @implements REQ-API-004, REQ-API-006 */
 float TRICAL_noise_get(const TRICAL_instance_t *instance);
 
 /*
@@ -245,6 +253,7 @@ This is a useful check on the quality of a calibration: a value much larger
 than the noise of the sensor means that the measurements do not lie on an
 ellipsoid, e.g. because of interference that varies with time.
 */
+/* @implements REQ-API-004, REQ-API-007 */
 float TRICAL_noise_estimate_get(const TRICAL_instance_t *instance);
 
 /*
@@ -252,6 +261,7 @@ TRICAL_measurement_count_get:
 Returns the number of valid (finite) measurements previously provided to
 `instance` via TRICAL_estimate_update.
 */
+/* @implements REQ-API-004, REQ-API-007 */
 unsigned int TRICAL_measurement_count_get(const TRICAL_instance_t *instance);
 
 /*
@@ -283,6 +293,7 @@ operations (next to none for a sensor at rest), occasionally -- when the
 sensor has turned far enough for its measurements to have something new to
 say -- a refit of the estimate, taking a few thousand.
 */
+/* @implements REQ-EST-001 */
 void TRICAL_estimate_update(TRICAL_instance_t *instance,
 const float measurement[3], const float reference_field[3]);
 
@@ -291,6 +302,7 @@ TRICAL_estimate_get
 Copies the calibration bias and scale estimates of `instance` to
 `bias_estimate` and `scale_estimate` respectively.
 */
+/* @implements REQ-API-008, REQ-API-009 */
 void TRICAL_estimate_get(const TRICAL_instance_t *instance,
 float bias_estimate[3], float scale_estimate[9]);
 
@@ -303,6 +315,7 @@ include the uncertainty of the rotation derived from reference directions.
 
 This is considerably more expensive than TRICAL_estimate_get.
 */
+/* @implements REQ-API-008, REQ-API-010 */
 void TRICAL_estimate_get_ext(const TRICAL_instance_t *instance,
 float bias_estimate[3], float scale_estimate[9],
 float bias_estimate_variance[3], float scale_estimate_variance[9]);
@@ -316,6 +329,7 @@ to the same vector.
 DO NOT pass the calibrated measurement into TRICAL_estimate_update, as it
 needs the raw measurement values to work.
 */
+/* @implements REQ-API-008, REQ-API-011 */
 void TRICAL_measurement_calibrate(const TRICAL_instance_t *instance,
 const float measurement[3], float calibrated_measurement[3]);
 

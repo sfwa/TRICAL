@@ -1,0 +1,121 @@
+schema_version = 1
+
+# Public API, Instance Lifecycle, Configuration & Calibration (include/TRICAL.h, src/TRICAL.c)
+
+[[requirement]]
+id = "REQ-API-001"
+level = "HLR"
+title = "Static instance lifecycle and value-copyable state"
+text = "TRICAL shall represent all estimator state within caller-allocated TRICAL_instance_t structures supporting deterministic initialization, soft reset, and bitwise plain-data copying without dynamic memory allocation."
+rationale = "Enables static allocation on bare-metal MCUs, deterministic state restoration, and safe multi-instance use."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "include/TRICAL.h#TRICAL_instance_t"
+
+[[requirement]]
+id = "REQ-API-002"
+level = "LLR"
+parent = "REQ-API-001"
+title = "Instance zero-initialization and default settings"
+text = "TRICAL_init shall zero all bytes of TRICAL_instance_t (whose size is statically constrained to <= 2048 bytes), set field_norm to 1.0f, set measurement_noise to 1e-6f, and clear state and measurement_count."
+rationale = "Guarantees deterministic initial state regardless of prior uninitialized memory contents or prior instance usage."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "src/TRICAL.c#TRICAL_init"
+
+[[requirement]]
+id = "REQ-API-003"
+level = "LLR"
+parent = "REQ-API-001"
+title = "Soft reset of learned calibration state"
+text = "TRICAL_reset shall zero instance->state and instance->priv while preserving field_norm, measurement_noise, and measurement_count."
+rationale = "Allows callers to restart calibration estimation after external disturbances or mode changes without losing configuration or sample telemetry counts."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "src/TRICAL.c#TRICAL_reset"
+
+[[requirement]]
+id = "REQ-API-004"
+level = "HLR"
+title = "Field norm, measurement noise, and diagnostic telemetry accessors"
+text = "TRICAL shall provide validated setter and getter functions for expected field norm and assumed measurement noise, together with read-only accessors for the data-derived noise estimate and valid measurement count."
+rationale = "Permits runtime configuration of sensor units and noise assumptions and exposes calibration health diagnostics to flight software."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "include/TRICAL.h"
+
+[[requirement]]
+id = "REQ-API-005"
+level = "LLR"
+parent = "REQ-API-004"
+title = "Field norm validation, live scale republish, and overflow rollback"
+text = "TRICAL_norm_set shall ignore non-finite values, values outside [TRICAL_NORM_MIN, TRICAL_NORM_MAX], or unchanged norms; when estimation is active and state has not been modified externally, it shall republish the rescaled scale matrix without altering bias and roll back field_norm if republication fails; TRICAL_norm_get shall return field_norm."
+rationale = "Allows reversible dynamic field-norm updates (e.g. from geomagnetic models) while preventing invalid norms or single-precision scale overflow from corrupting published state."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "src/TRICAL.c#TRICAL_norm_set"
+
+[[requirement]]
+id = "REQ-API-006"
+level = "LLR"
+parent = "REQ-API-004"
+title = "Assumed measurement noise validation and readback"
+text = "TRICAL_noise_set shall ignore non-positive or non-finite noise values and otherwise store noise in instance->measurement_noise; TRICAL_noise_get shall return instance->measurement_noise."
+rationale = "Prevents NaN, infinity, zero, or negative noise settings from destabilizing prior regularization."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "src/TRICAL.c#TRICAL_noise_set"
+
+[[requirement]]
+id = "REQ-API-007"
+level = "LLR"
+parent = "REQ-API-004"
+title = "Estimated measurement noise and valid measurement count readback"
+text = "TRICAL_noise_estimate_get shall return priv.noise_estimate * priv.scale in measurement units (0.0f before an estimate is available); TRICAL_measurement_count_get shall return instance->measurement_count."
+rationale = "Exposes sensor fit residual quality and cumulative valid sample count to health monitors."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "src/TRICAL.c#TRICAL_noise_estimate_get"
+
+[[requirement]]
+id = "REQ-API-008"
+level = "HLR"
+title = "Calibration parameter retrieval, uncertainty reporting, and reading calibration"
+text = "TRICAL shall export current bias and scale estimates, optionally with approximate per-parameter variances, and apply the affine calibration transform B' = (I + D)(B - b) to raw 3-axis measurements."
+rationale = "Delivers calibrated field vectors on the sensor hot path and calibration state/uncertainty to navigation filters and telemetry."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "include/TRICAL.h"
+
+[[requirement]]
+id = "REQ-API-009"
+level = "LLR"
+parent = "REQ-API-008"
+title = "Calibration bias and scale matrix retrieval"
+text = "TRICAL_estimate_get shall copy state[0..2] into bias_estimate[0..2] and state[3..11] into scale_estimate[0..8]."
+rationale = "Provides low-overhead read access to the 12-element calibration vector."
+verification = ["test"]
+test_types = ["normal"]
+spec_ref = "src/TRICAL.c#TRICAL_estimate_get"
+
+[[requirement]]
+id = "REQ-API-010"
+level = "LLR"
+parent = "REQ-API-008"
+title = "Extended calibration and approximate variance retrieval"
+text = "TRICAL_estimate_get_ext shall copy the bias and scale estimates via TRICAL_estimate_get, compute approximate parameter variances via _trical_variance, and copy bias and scale variances to bias_estimate_variance[0..2] and scale_estimate_variance[0..8]."
+rationale = "Supplies realistic calibration uncertainty bounds reflecting angular coverage and sensor noise."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "src/TRICAL.c#TRICAL_estimate_get_ext"
+
+[[requirement]]
+id = "REQ-API-011"
+level = "LLR"
+parent = "REQ-API-008"
+title = "Single-precision affine measurement calibration with in-place support"
+text = "TRICAL_measurement_calibrate shall subtract state[0..2] from measurement[0..2] into a temporary vector and multiply by (I + D) using state[3..11] into calibrated_measurement[0..2], producing identical results when measurement and calibrated_measurement alias."
+rationale = "Executes in strictly bounded single-precision arithmetic on the real-time sensor hot path and supports zero-copy in-place calibration."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "src/TRICAL.c#TRICAL_measurement_calibrate"

@@ -44,6 +44,7 @@ const double kEps = (sizeof(trical_wide_t) == sizeof(float)) ? 2e-5 : 1e-12;
 Test LLT decomposition of a square positive definite matrix via the Cholesky
 method. The factor is returned in the lower triangle.
 */
+/* @verifies REQ-LA-001, REQ-LA-002, REQ-LA-003 [normal] */
 TEST(LinAlg, CholeskyLLT) {
     trical_wide_t m[16] = {
         18, 22,  54,  42,
@@ -67,6 +68,7 @@ TEST(LinAlg, CholeskyLLT) {
 }
 
 /* Only the lower triangle of the input is read */
+/* @verifies REQ-LA-003 [normal] */
 TEST(LinAlg, CholeskyReadsLowerTriangleOnly) {
     trical_wide_t m[9] = {
         4, 99, 99,
@@ -84,6 +86,7 @@ TEST(LinAlg, CholeskyReadsLowerTriangleOnly) {
 }
 
 /* Matrices that are not positive definite are reported, not factorised */
+/* @verifies REQ-LA-001, REQ-LA-003 [robustness] */
 TEST(LinAlg, CholeskyRejectsIndefinite) {
     trical_wide_t indefinite[4] = { 1, 2, 2, 1 };
     trical_wide_t singular[4] = { 1, 1, 1, 1 };
@@ -98,6 +101,7 @@ TEST(LinAlg, CholeskyRejectsIndefinite) {
 }
 
 /* Solve a random symmetric positive definite 10x10 system */
+/* @verifies REQ-LA-001, REQ-LA-003, REQ-LA-004 [normal] */
 TEST(LinAlg, CholeskySolve) {
     support::Random rng(11);
     trical_wide_t a[100], l[100], x[10], b[10];
@@ -135,6 +139,7 @@ TEST(LinAlg, CholeskySolve) {
 }
 
 /* Eigen-decomposition of symmetric 3x3 matrices: a = v diag(w) v' */
+/* @verifies REQ-LA-001, REQ-LA-002, REQ-LA-005 [normal] */
 TEST(LinAlg, EigenSym3) {
     support::Random rng(12);
 
@@ -168,6 +173,7 @@ TEST(LinAlg, EigenSym3) {
 }
 
 /* Only the upper triangle of the input is read, and it is not modified */
+/* @verifies REQ-LA-005 [normal] */
 TEST(LinAlg, EigenSym3ReadsUpperTriangleOnly) {
     const trical_wide_t a[9] = {
         2, 1, 0,
@@ -189,6 +195,7 @@ TEST(LinAlg, EigenSym3ReadsUpperTriangleOnly) {
 }
 
 /* Degenerate inputs: diagonal, repeated eigenvalues, zero, huge, tiny */
+/* @verifies REQ-LA-001, REQ-LA-002, REQ-LA-005 [robustness] */
 TEST(LinAlg, EigenSym3Degenerate) {
     const trical_wide_t cases[5][9] = {
         { 3, 0, 0, 0, 1, 0, 0, 0, 2 },
@@ -222,6 +229,7 @@ TEST(LinAlg, EigenSym3Degenerate) {
     }
 }
 
+/* @verifies REQ-LA-001, REQ-LA-006 [normal, robustness] */
 TEST(LinAlg, Det3) {
     const trical_wide_t a[9] = { 2, 0, 1, 1, 3, 2, 1, 1, 1 };
     const trical_wide_t identity[9] = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
@@ -229,4 +237,64 @@ TEST(LinAlg, Det3) {
     /* 2 (3 - 2) - 0 + 1 (1 - 3) = 0 */
     EXPECT_NEAR(0.0, trical_det3(a), kEps);
     EXPECT_NEAR(1.0, trical_det3(identity), kEps);
+}
+
+/* @verifies REQ-LA-001, REQ-LA-002, CON-004 [normal, robustness] */
+TEST(LinAlg, SqrtAndAbs) {
+    const float nan_f = std::numeric_limits<float>::quiet_NaN();
+    const float inf_f = std::numeric_limits<float>::infinity();
+    const float float_cases[] = {
+        1e-42f, 1e-38f, 1e-12f, 0.25f, 1.0f, 2.0f, 3.0f, 12345.678f,
+        3.4028234e38f
+    };
+
+    EXPECT_EQ(0.0f, trical_sqrtf(0.0f));
+    EXPECT_EQ(0.0f, trical_sqrtf(-0.0f));
+    EXPECT_TRUE(std::isnan(trical_sqrtf(-1.0f)));
+    EXPECT_TRUE(std::isnan(trical_sqrtf(nan_f)));
+    EXPECT_TRUE(std::isinf(trical_sqrtf(inf_f)) && trical_sqrtf(inf_f) > 0.0f);
+    for (float x : float_cases) {
+        const float expected = std::sqrt(x);
+        EXPECT_NEAR(expected, trical_sqrtf(x), expected * 1e-6f);
+    }
+
+    EXPECT_EQ(0.0f, trical_absf(0.0f));
+    EXPECT_EQ(3.5f, trical_absf(3.5f));
+    EXPECT_EQ(3.5f, trical_absf(-3.5f));
+
+    const trical_wide_t nan_w =
+        std::numeric_limits<trical_wide_t>::quiet_NaN();
+    const trical_wide_t inf_w =
+        std::numeric_limits<trical_wide_t>::infinity();
+    const double wide_cases[] = {
+        (sizeof(trical_wide_t) == sizeof(float)) ? 1e-42 : 1e-310,
+        (sizeof(trical_wide_t) == sizeof(float)) ? 1e-38 : 1e-307,
+        0.25, 1.0, 2.0, 3.0, 12345.678901234,
+        (sizeof(trical_wide_t) == sizeof(float)) ? 3.4028234e38 : 1.7976931348623157e308
+    };
+    const double rel_tol =
+        (sizeof(trical_wide_t) == sizeof(float)) ? 1e-6 : 1e-14;
+
+    EXPECT_EQ(static_cast<trical_wide_t>(0),
+              trical_sqrt(static_cast<trical_wide_t>(0)));
+    EXPECT_EQ(static_cast<trical_wide_t>(0),
+              trical_sqrt(static_cast<trical_wide_t>(-0.0)));
+    EXPECT_TRUE(std::isnan(static_cast<double>(
+        trical_sqrt(static_cast<trical_wide_t>(-1)))));
+    EXPECT_TRUE(std::isnan(static_cast<double>(trical_sqrt(nan_w))));
+    EXPECT_TRUE(std::isinf(static_cast<double>(trical_sqrt(inf_w))) &&
+                trical_sqrt(inf_w) > 0);
+    for (double x : wide_cases) {
+        const trical_wide_t w = static_cast<trical_wide_t>(x);
+        const double expected = std::sqrt(static_cast<double>(w));
+        const double actual = static_cast<double>(trical_sqrt(w));
+        EXPECT_NEAR(expected, actual, expected * rel_tol);
+    }
+
+    EXPECT_EQ(static_cast<trical_wide_t>(0),
+              trical_abs(static_cast<trical_wide_t>(0)));
+    EXPECT_EQ(static_cast<trical_wide_t>(2.5),
+              trical_abs(static_cast<trical_wide_t>(2.5)));
+    EXPECT_EQ(static_cast<trical_wide_t>(2.5),
+              trical_abs(static_cast<trical_wide_t>(-2.5)));
 }

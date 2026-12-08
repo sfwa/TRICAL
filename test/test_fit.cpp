@@ -104,6 +104,7 @@ double evaluate(const trical_wide_t quadric[10], const Vec3 &x) {
 } /* namespace */
 
 /* The running sums are the sums of all monomials of degree <= 4 */
+/* @verifies REQ-FIT-001, REQ-FIT-003 [normal] */
 TEST(Fit, MomentsAccumulate) {
     Random rng(21);
     const std::vector<Vec3> points = random_points(rng, 40, 1.0);
@@ -139,6 +140,7 @@ TEST(Fit, MomentsAccumulate) {
 }
 
 /* Shifting the sums is the same as accumulating shifted points */
+/* @verifies REQ-FIT-001, REQ-FIT-004 [normal] */
 TEST(Fit, MomentsShift) {
     Random rng(22);
     const std::vector<Vec3> points = random_points(rng, 60, 1.0);
@@ -190,6 +192,7 @@ void normalisation_matrix(const trical_wide_t sums[TRICAL_NUM_MOMENTS],
     }, n);
 }
 
+/* @verifies REQ-FIT-001, REQ-FIT-005 [normal] */
 TEST(Fit, MomentMatrix) {
     Random rng(23);
     const std::vector<Vec3> points = random_points(rng, 50, 0.8);
@@ -218,6 +221,7 @@ TEST(Fit, MomentMatrix) {
 }
 
 /* The normalisation matrices are the means of J J' and of xi e' + e xi' */
+/* @verifies REQ-FIT-001, REQ-FIT-005, REQ-FIT-006 [normal] */
 TEST(Fit, NormalisationMatrix) {
     Random rng(24);
     const std::vector<Vec3> points = random_points(rng, 50, 0.8);
@@ -263,6 +267,7 @@ The noise correction: for noisy points the moment matrix is, on average, the
 noise-free one plus sigma^2 times the "hyper" normalisation matrix. This is
 the fact the whole method rests on.
 */
+/* @verifies REQ-FIT-001, REQ-FIT-003, REQ-FIT-005, REQ-FIT-006 [normal] */
 TEST(Fit, NoiseBiasOfMomentMatrix) {
     Random rng(25);
     const double sigma = 0.05;
@@ -296,6 +301,7 @@ TEST(Fit, NoiseBiasOfMomentMatrix) {
 }
 
 /* Quadric <-> calibration conversions are inverses of each other */
+/* @verifies REQ-FIT-002, REQ-FIT-007, REQ-FIT-008, REQ-FIT-009 [normal] */
 TEST(Fit, QuadricRoundTrip) {
     Random rng(26);
 
@@ -353,6 +359,7 @@ TEST(Fit, QuadricRoundTrip) {
 }
 
 /* The sign and scale of a quadric do not matter */
+/* @verifies REQ-FIT-007, REQ-FIT-009 [normal, robustness] */
 TEST(Fit, QuadricToCalibrationIgnoresScale) {
     const trical_wide_t ata[9] = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
     const trical_wide_t centre[3] = { 0.5, -0.25, 0.125 };
@@ -374,6 +381,7 @@ TEST(Fit, QuadricToCalibrationIgnoresScale) {
 }
 
 /* Quadrics that are not credible ellipsoids are rejected */
+/* @verifies REQ-FIT-007, REQ-FIT-009 [robustness] */
 TEST(Fit, QuadricToCalibrationRejectsNonEllipsoids) {
     /* (G11, G22, G33, G23, G13, G12, q1, q2, q3, q0) */
     const trical_wide_t hyperboloid[10] = { 1, 1, -1, 0, 0, 0, 0, 0, 0, -1 };
@@ -401,6 +409,7 @@ TEST(Fit, QuadricToCalibrationRejectsNonEllipsoids) {
 }
 
 /* Translating a quadric moves its zero set */
+/* @verifies REQ-FIT-007, REQ-FIT-008 [normal] */
 TEST(Fit, QuadricTranslate) {
     Random rng(27);
     const trical_wide_t ata[9] = { 2, 0.3f, 0, 0.3f, 1, -0.2f, 0, -0.2f,
@@ -428,6 +437,7 @@ TEST(Fit, QuadricTranslate) {
 }
 
 /* The polar rotation of (rotation x symmetric positive definite) */
+/* @verifies REQ-FIT-007, REQ-FIT-010 [normal] */
 TEST(Fit, PolarRotation) {
     Random rng(28);
 
@@ -450,6 +460,7 @@ TEST(Fit, PolarRotation) {
 }
 
 /* The result is a proper rotation even if the input is a reflection */
+/* @verifies REQ-FIT-007, REQ-FIT-010 [robustness] */
 TEST(Fit, PolarRotationOfReflection) {
     const trical_wide_t k[9] = { 1, 0, 0, 0, 1, 0, 0, 0, -0.1f };
     trical_wide_t q[9];
@@ -467,6 +478,7 @@ Two independent directions are enough to fix a rotation: reference
 directions that all lie in a plane, say. The result is a proper rotation to
 within rounding however small the third singular value is.
 */
+/* @verifies REQ-FIT-007, REQ-FIT-010 [normal, robustness] */
 TEST(Fit, PolarRotationOfRankTwo) {
     Random rng(31);
 
@@ -524,6 +536,7 @@ TEST(Fit, PolarRotationOfRankTwo) {
 }
 
 /* Fewer than two independent directions are not, and that is reported */
+/* @verifies REQ-FIT-007, REQ-FIT-010 [robustness] */
 TEST(Fit, PolarRotationRejectsRankDeficient) {
     const trical_wide_t rank1[9] = { 1, 2, 3, 2, 4, 6, 3, 6, 9 };
     const trical_wide_t zero[9] = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };
@@ -537,6 +550,7 @@ TEST(Fit, PolarRotationRejectsRankDeficient) {
 Exact data on an ellipsoid are fitted exactly, wherever the ellipsoid is and
 whatever the units.
 */
+/* @verifies REQ-FIT-011, REQ-FIT-015, REQ-FIT-016, REQ-FIT-017 [normal] */
 TEST(Fit, RefitRecoversEllipsoidExactly) {
     Random rng(29);
     const double norms[3] = { 1.0, 47.0, 0.003 };
@@ -562,6 +576,7 @@ TEST(Fit, RefitRecoversEllipsoidExactly) {
 }
 
 /* The result does not depend on the order of the measurements */
+/* @verifies REQ-FIT-001, REQ-FIT-011, REQ-FIT-017 [normal] */
 TEST(Fit, OrderIndependent) {
     Random rng(30);
     const support::Sensor sensor = support::Sensor::random(rng, 1.0, 0.5,

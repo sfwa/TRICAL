@@ -100,6 +100,7 @@ Vec3 opposite(const Vec3 &direction) {
 } /* namespace */
 
 /* Measurements with NaN or infinite components are ignored entirely */
+/* @verifies REQ-EST-001, REQ-EST-002, REQ-EST-004 [robustness] */
 TEST(Robustness, NonFiniteMeasurementsAreIgnored) {
     Calibrated c(41);
     TRICAL_instance_t before;
@@ -122,6 +123,7 @@ TEST(Robustness, NonFiniteMeasurementsAreIgnored) {
 A reference that is not finite, or has no direction, is ignored -- but the
 measurement that came with it is still used
 */
+/* @verifies REQ-EST-002, REQ-EST-006, REQ-EST-008 [robustness] */
 TEST(Robustness, UnusableReferencesAreIgnored) {
     Random rng(42);
     const Sensor sensor = Sensor::random(rng, 1.0, 0.4, 0.1, 0.01);
@@ -150,6 +152,7 @@ TEST(Robustness, UnusableReferencesAreIgnored) {
 }
 
 /* Absurd magnitudes neither overflow nor disturb the calibration */
+/* @verifies REQ-EST-002, REQ-EST-007 [robustness] */
 TEST(Robustness, AbsurdMagnitudes) {
     Calibrated c(43);
     float good[TRICAL_STATE_DIM];
@@ -179,6 +182,7 @@ TEST(Robustness, AbsurdMagnitudes) {
 }
 
 /* Tiny and zero measurements */
+/* @verifies REQ-API-011, REQ-EST-001, REQ-FIT-016 [robustness] */
 TEST(Robustness, TinyAndZeroMeasurements) {
     const float values[] = { 0.0f, -0.0f, FLT_MIN, 1e-40f, 1e-20f };
 
@@ -200,6 +204,7 @@ TEST(Robustness, TinyAndZeroMeasurements) {
 }
 
 /* The same reading over and over */
+/* @verifies REQ-EST-005, REQ-EST-006, REQ-FIT-014 [robustness] */
 TEST(Robustness, ConstantInput) {
     TRICAL_instance_t cal;
     const float measurement[3] = { 0.7f, -0.4f, 0.9f };
@@ -222,6 +227,7 @@ A calibrated sensor at rest: the estimate stays put, however long it rests.
 when it stopped, noise will sooner or later start one more cell there, and
 with it refresh the estimate -- but only the once.)
 */
+/* @verifies REQ-EST-005, REQ-EST-006, REQ-FIT-012 [robustness] */
 TEST(Robustness, RestDoesNotChangeEstimate) {
     const double noises[] = { 0.01, 0.05 };
 
@@ -260,6 +266,7 @@ TEST(Robustness, RestDoesNotChangeEstimate) {
 }
 
 /* Once a cell has been started at the resting place, nothing changes */
+/* @verifies REQ-EST-005, REQ-EST-006 [robustness] */
 TEST(Robustness, RestInOwnCellChangesNothing) {
     Calibrated c(44);
     float good[TRICAL_STATE_DIM];
@@ -281,6 +288,7 @@ TEST(Robustness, RestInOwnCellChangesNothing) {
 }
 
 /* A burst of wild readings is ignored */
+/* @verifies REQ-EST-001, REQ-EST-007 [robustness] */
 TEST(Robustness, WildReadingsAreIgnored) {
     Calibrated c(45);
     float good[TRICAL_STATE_DIM];
@@ -300,6 +308,7 @@ TEST(Robustness, WildReadingsAreIgnored) {
 }
 
 /* A few moderately bad readings among many good ones do limited damage */
+/* @verifies REQ-EST-007, REQ-FIT-017 [robustness] */
 TEST(Robustness, OccasionalDisturbancesDoLimitedDamage) {
     Calibrated c(46);
 
@@ -323,6 +332,7 @@ TEST(Robustness, OccasionalDisturbancesDoLimitedDamage) {
 If the sensor's characteristics change completely, estimation starts again
 by itself.
 */
+/* @verifies REQ-EST-001, REQ-EST-007, REQ-FIT-012 [normal, robustness] */
 TEST(Robustness, RecoversFromChangeOfSensor) {
     Calibrated c(47);
     Sensor changed = c.sensor;
@@ -340,6 +350,7 @@ TEST(Robustness, RecoversFromChangeOfSensor) {
 }
 
 /* Readings in units wildly different from the field norm are not used */
+/* @verifies REQ-EST-007, REQ-FIT-016 [robustness] */
 TEST(Robustness, WrongUnitsDoNoHarm) {
     TRICAL_instance_t cal;
     Random rng(48);
@@ -360,6 +371,7 @@ TEST(Robustness, WrongUnitsDoNoHarm) {
 An isolated reading that is not on the ellipsoid of the estimate is not
 used, however near or far it is.
 */
+/* @verifies REQ-EST-007 [robustness] */
 TEST(Robustness, IsolatedOutliersAreIgnored) {
     const double distances[] = { 0.3, 0.6, 1.5, 2.0, 3.0, 5.0, 7.0 };
     Calibrated c(50);
@@ -387,6 +399,7 @@ A reading that is somewhere else when the next one is back where the sensor
 was is a glitch, not a movement, and is not used -- even if it is a
 perfectly plausible reading in itself. Two in a row are a movement.
 */
+/* @verifies REQ-EST-001, REQ-EST-008 [normal, robustness] */
 TEST(Robustness, GlitchIsNotUsedButMoveIs) {
     Calibrated c(51);
     const Vec3 here = c.motion.direction(), there = opposite(here);
@@ -413,6 +426,7 @@ TEST(Robustness, GlitchIsNotUsedButMoveIs) {
 A sensor at rest that glitches now and then: the glitches are not used, and
 neither do they make the readings at rest count all over again.
 */
+/* @verifies REQ-EST-005, REQ-EST-008 [robustness] */
 TEST(Robustness, GlitchesAtRestDoNotAccumulate) {
     for (int kind = 0; kind < 4; kind++) {
         Calibrated c(52);
@@ -457,6 +471,7 @@ TEST(Robustness, GlitchesAtRestDoNotAccumulate) {
 Going back and forth between a few places does not keep adding to the weight
 of the readings from those places.
 */
+/* @verifies REQ-EST-005, REQ-EST-006 [normal, robustness] */
 TEST(Robustness, RevisitedPlacesDoNotAccumulate) {
     Calibrated c(53);
     const Vec3 places[3] = { c.motion.direction(), c.rng.direction(),
@@ -478,6 +493,7 @@ TEST(Robustness, RevisitedPlacesDoNotAccumulate) {
 A sensor that is stuck, saturated or disconnected for a while (the same
 reading over and over) changes nothing, however long it lasts.
 */
+/* @verifies REQ-EST-007 [robustness] */
 TEST(Robustness, StuckValuesChangeNothing) {
     const float values[] = { 32.767f, 0.0f, -3.0e5f, 0.25f };
     Calibrated c(54);
@@ -504,6 +520,7 @@ Nor does a long burst of readings from all over the place: they are not
 from a sensor whose calibration could be learned, so what has been learned
 is kept.
 */
+/* @verifies REQ-EST-007, REQ-FIT-016 [robustness] */
 TEST(Robustness, GarbageBurstChangesNothing) {
     Calibrated c(55);
     const double before = used(c.cal);
@@ -530,6 +547,7 @@ TEST(Robustness, GarbageBurstChangesNothing) {
 A calibration written to `state` is left exactly as it is until the sensor
 has moved enough for there to be something to learn.
 */
+/* @verifies REQ-EST-003, REQ-EST-005 [robustness] */
 TEST(Robustness, RestoredCalibrationIsNotDisturbedAtRest) {
     Random rng(56);
     const Sensor sensor = Sensor::random(rng, 1.0, 0.4, 0.1, 0.01);
@@ -555,6 +573,7 @@ TEST(Robustness, RestoredCalibrationIsNotDisturbedAtRest) {
 }
 
 /* A field norm that makes no sense, however it got there, does no harm */
+/* @verifies REQ-API-004, REQ-API-005, REQ-API-010, REQ-EST-004, REQ-FIT-019 [robustness] */
 TEST(Robustness, UnusableNormIsInert) {
     const float norms[] = { 0.0f, -1.0f, kNaN, kInf, 1e30f, 1e-30f };
 
@@ -637,6 +656,7 @@ squares of distances between them could not be represented is refused, and
 such measurements do no harm: they are too far away to be used, or too
 close together to be told apart.
 */
+/* @verifies REQ-EST-003, REQ-FIT-012 [robustness] */
 TEST(Robustness, UnrepresentableUnitsAreRefused) {
     const float sizes[] = { 1e-25f, 1e-17f, 1e17f, 1e25f, 1e36f };
 
@@ -662,6 +682,7 @@ TEST(Robustness, UnrepresentableUnitsAreRefused) {
 }
 
 /* The counters stop at their largest value; they do not start again */
+/* @verifies REQ-API-007, REQ-EST-004, REQ-EST-006 [robustness] */
 TEST(Robustness, CountersSaturate) {
     Calibrated c(58);
 
@@ -678,6 +699,7 @@ A very long run. With single-precision sums the weight of the past is halved
 now and then, which keeps the sums within the precision available; with
 double precision there is no need.
 */
+/* @verifies REQ-FIT-017, CON-004 [normal, robustness] */
 TEST(Robustness, VeryLongRun) {
     const bool wide_is_float = sizeof(trical_wide_t) == sizeof(float);
     Random rng(59);
@@ -706,6 +728,7 @@ TEST(Robustness, VeryLongRun) {
 }
 
 /* Random bit patterns as input: nothing non-finite ever comes out */
+/* @verifies REQ-API-003, REQ-API-005, REQ-API-008, REQ-API-010, REQ-EST-001, REQ-FIT-011, REQ-FIT-018, REQ-FIT-020 [robustness] */
 TEST(Robustness, Fuzz) {
     std::mt19937 gen(49);
     TRICAL_instance_t cal;
@@ -764,6 +787,7 @@ TEST(Robustness, Fuzz) {
 }
 
 /* After any amount of abuse, a reset gives a working estimator */
+/* @verifies REQ-API-001, REQ-API-003, REQ-FIT-011 [robustness] */
 TEST(Robustness, ResetAfterGarbage) {
     Random rng(50);
     const Sensor sensor = Sensor::random(rng, 1.0, 0.4, 0.1, 0.01);

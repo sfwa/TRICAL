@@ -51,6 +51,7 @@ void tumble(TRICAL_instance_t &cal, const Sensor &sensor, Random &rng,
 
 } /* namespace */
 
+/* @verifies REQ-API-001, REQ-API-002, REQ-API-004, REQ-API-005, REQ-API-006, REQ-API-007, REQ-API-008, REQ-API-009 [normal, robustness] */
 TEST(TRICAL, Initialisation) {
     TRICAL_instance_t cal;
 
@@ -73,6 +74,7 @@ TEST(TRICAL, Initialisation) {
 }
 
 /* Check that the field norm can be set and read */
+/* @verifies REQ-API-004, REQ-API-005 [normal] */
 TEST(TRICAL, NormGetSet) {
     TRICAL_instance_t cal;
 
@@ -82,6 +84,7 @@ TEST(TRICAL, NormGetSet) {
 }
 
 /* Check that the measurement noise can be set and read */
+/* @verifies REQ-API-004, REQ-API-006 [normal] */
 TEST(TRICAL, NoiseGetSet) {
     TRICAL_instance_t cal;
 
@@ -92,6 +95,7 @@ TEST(TRICAL, NoiseGetSet) {
 
 #ifdef NDEBUG
 /* With assertions off, nonsensical settings are ignored */
+/* @verifies REQ-API-004, REQ-API-005, REQ-API-006 [robustness] */
 TEST(TRICAL, InvalidSettingsAreIgnored) {
     const float nan = std::numeric_limits<float>::quiet_NaN();
     const float inf = std::numeric_limits<float>::infinity();
@@ -118,6 +122,7 @@ TEST(TRICAL, InvalidSettingsAreIgnored) {
 #endif
 
 /* Check that the measurement count can be read */
+/* @verifies REQ-API-004, REQ-API-007 [normal] */
 TEST(TRICAL, MeasurementCountGet) {
     TRICAL_instance_t cal;
 
@@ -127,6 +132,7 @@ TEST(TRICAL, MeasurementCountGet) {
 }
 
 /* The count is of valid measurements, whether or not they were needed */
+/* @verifies REQ-API-007, REQ-EST-002, REQ-EST-004 [normal, robustness] */
 TEST(TRICAL, MeasurementCountCountsValidMeasurements) {
     const float nan = std::numeric_limits<float>::quiet_NaN();
     TRICAL_instance_t cal;
@@ -147,6 +153,7 @@ TEST(TRICAL, MeasurementCountCountsValidMeasurements) {
 Check that estimate update works with a series of measurements that should
 result in the identity matrix with zero bias
 */
+/* @verifies REQ-EST-001, REQ-EST-008, REQ-FIT-011 [normal] */
 TEST(TRICAL, EstimateUpdateIdentity) {
     TRICAL_instance_t cal;
 
@@ -201,6 +208,7 @@ TEST(TRICAL, EstimateUpdateIdentity) {
 Check that estimate update works with a series of measurements that should
 result in the identity matrix with a bias in the positive X axis
 */
+/* @verifies REQ-EST-001, REQ-EST-006, REQ-FIT-011 [normal] */
 TEST(TRICAL, EstimateUpdateBias) {
     TRICAL_instance_t cal;
 
@@ -270,6 +278,7 @@ TEST(TRICAL, EstimateUpdateBias) {
 }
 
 /* NULL and the measurement itself both mean "no reference" */
+/* @verifies REQ-EST-001, REQ-EST-006, REQ-EST-008 [normal] */
 TEST(TRICAL, ReferenceIsOptional) {
     TRICAL_instance_t with_null, with_alias;
     Random rng(1);
@@ -300,6 +309,7 @@ TEST(TRICAL, ReferenceIsOptional) {
 }
 
 /* Check that state estimates can be accessed */
+/* @verifies REQ-API-008, REQ-API-009 [normal] */
 TEST(TRICAL, EstimateGet) {
     TRICAL_instance_t cal;
 
@@ -340,6 +350,7 @@ TEST(TRICAL, EstimateGet) {
 Check that state and variance estimates can be accessed. Before any
 measurements the variances are those of the prior.
 */
+/* @verifies REQ-API-008, REQ-API-010, REQ-FIT-018, REQ-FIT-019 [normal] */
 TEST(TRICAL, EstimateGetExt) {
     TRICAL_instance_t cal;
 
@@ -401,6 +412,7 @@ TEST(TRICAL, EstimateGetExt) {
 Check that measurement calibration can be performed based on the instance
 state.
 */
+/* @verifies REQ-API-008, REQ-API-011 [normal] */
 TEST(TRICAL, Calibrate) {
     TRICAL_instance_t cal;
 
@@ -429,6 +441,7 @@ TEST(TRICAL, Calibrate) {
 Measurement calibration: identity, bias only, scale only, and symmetric
 scale, as (I + D)(B - b).
 */
+/* @verifies REQ-API-008, REQ-API-011 [normal] */
 TEST(TRICAL, CalibrateCases) {
     TRICAL_instance_t cal;
     float measurement[3] = { 1.0, 2.0, 3.0 }, result[3];
@@ -466,6 +479,7 @@ TEST(TRICAL, CalibrateCases) {
 }
 
 /* The input and output of calibration may be the same vector */
+/* @verifies REQ-API-008, REQ-API-011 [normal, robustness] */
 TEST(TRICAL, CalibrateInPlace) {
     TRICAL_instance_t cal;
 
@@ -482,6 +496,7 @@ TEST(TRICAL, CalibrateInPlace) {
 }
 
 /* Reset discards what was learned, but not the configuration or count */
+/* @verifies REQ-API-001, REQ-API-003 [normal, robustness] */
 TEST(TRICAL, Reset) {
     TRICAL_instance_t cal;
     Random rng(2);
@@ -509,6 +524,7 @@ TEST(TRICAL, Reset) {
 }
 
 /* Init on a used instance restores the defaults */
+/* @verifies REQ-API-001, REQ-API-002 [robustness] */
 TEST(TRICAL, InitResetsEverything) {
     TRICAL_instance_t cal, fresh;
     Random rng(3);
@@ -523,6 +539,7 @@ TEST(TRICAL, InitResetsEverything) {
 }
 
 /* Setting the norm before any measurements does not touch the estimate */
+/* @verifies REQ-API-005 [normal] */
 TEST(TRICAL, NormSetBeforeMeasurements) {
     TRICAL_instance_t cal;
 
@@ -537,6 +554,7 @@ TEST(TRICAL, NormSetBeforeMeasurements) {
 Changing the norm once the calibration is known rescales the output, and
 leaves the bias alone
 */
+/* @verifies REQ-API-004, REQ-API-005, REQ-FIT-017 [normal] */
 TEST(TRICAL, NormSetRescalesEstimate) {
     TRICAL_instance_t cal;
     Random rng(4);
@@ -583,6 +601,7 @@ TEST(TRICAL, NormSetRescalesEstimate) {
 A calibration written to `state` is used straight away, and is the starting
 point for further estimation
 */
+/* @verifies REQ-EST-001, REQ-EST-003, REQ-FIT-012 [normal] */
 TEST(TRICAL, StateWriteRestartsFromWrittenCalibration) {
     TRICAL_instance_t cal;
     Random rng(5);
@@ -629,6 +648,7 @@ The estimate is refreshed when the sensor has moved far enough to start a new
 cell of measurements -- but not more often than every few measurements, once
 there are plenty, however fast the sensor turns.
 */
+/* @verifies REQ-EST-001, REQ-EST-008 [normal] */
 TEST(TRICAL, RefitsAreSpacedOut) {
     TRICAL_instance_t cal;
     Random rng(9);
@@ -665,6 +685,7 @@ TEST(TRICAL, RefitsAreSpacedOut) {
 The norm may be changed as often as you like: `state` follows it, and comes
 back to exactly what it was when the norm does.
 */
+/* @verifies REQ-API-005, REQ-FIT-017 [normal] */
 TEST(TRICAL, NormChangesAreExactlyReversible) {
     TRICAL_instance_t cal;
     Random rng(10);
@@ -705,6 +726,7 @@ TEST(TRICAL, NormChangesAreExactlyReversible) {
 Likewise for a sensor in raw units, where the scale matrix is small and
 `state` holds it with little precision to spare.
 */
+/* @verifies REQ-API-005, REQ-FIT-017 [robustness] */
 TEST(TRICAL, NormChangesDoNotDegradeRawUnitCalibration) {
     TRICAL_instance_t cal;
     Random rng(11);
@@ -733,6 +755,7 @@ A sensor that reports in raw units: the initial scale estimate written to
 `state` says roughly how they relate to the units of the field norm, and
 everything follows from that.
 */
+/* @verifies REQ-EST-003, REQ-EST-005, REQ-FIT-012 [normal] */
 TEST(TRICAL, StateWriteOfUnitConversion) {
     TRICAL_instance_t cal;
     Random rng(8);
@@ -762,6 +785,7 @@ TEST(TRICAL, StateWriteOfUnitConversion) {
 }
 
 /* Garbage written to `state` is discarded at the next update */
+/* @verifies REQ-EST-001, REQ-EST-003, REQ-FIT-012 [robustness] */
 TEST(TRICAL, StateWriteOfGarbageIsIgnored) {
     TRICAL_instance_t cal;
     Random rng(6);
@@ -798,6 +822,7 @@ TEST(TRICAL, StateWriteOfGarbageIsIgnored) {
 }
 
 /* Instances are plain data: a copy carries on exactly like the original */
+/* @verifies REQ-API-001 [normal] */
 TEST(TRICAL, InstanceCanBeCopied) {
     TRICAL_instance_t original, copy;
     Random rng(7);

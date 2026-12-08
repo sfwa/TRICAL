@@ -145,13 +145,6 @@ class TestInstance(unittest.TestCase):
         self.assertEqual((0.0,) * 12, b.state)
         self.assertNotEqual((0.0,) * 12, a.state)
 
-    def test_html(self):
-        rng = random.Random(5)
-        samples = [reading for reading, _ in _readings(rng, 50)]
-        html = TRICAL.generate_html_viz(TRICAL.Instance(), samples)
-        self.assertIn("TRICAL.data.raw = [", html)
-        self.assertNotIn("{{", html)
-
 
 class TestCommandLine(unittest.TestCase):
     def _run(self, arguments, text):

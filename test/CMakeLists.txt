@@ -34,22 +34,57 @@ add_executable(unittest
     test_linalg.cpp
     test_fit.cpp
     test_accuracy.cpp
-    test_robustness.cpp)
+    test_robustness.cpp
+    test_coverage.cpp)
+set_target_properties(unittest PROPERTIES
+    C_STANDARD 99
+    C_STANDARD_REQUIRED ON
+    C_EXTENSIONS OFF)
 target_include_directories(unittest PRIVATE ../include ../src)
 if(NOT TRICAL_WIDE_TYPE STREQUAL "double")
     target_compile_definitions(unittest PRIVATE
         TRICAL_WIDE_TYPE=${TRICAL_WIDE_TYPE})
+endif()
+if(TRICAL_DISABLE_ASSERTS)
+    target_compile_definitions(unittest PRIVATE NDEBUG)
+endif()
+if(TRICAL_NO_LIBM)
+    target_compile_definitions(unittest PRIVATE TRICAL_NO_LIBM=1)
 endif()
 target_link_libraries(unittest GTest::gtest GTest::gtest_main)
 if(UNIX)
     target_link_libraries(unittest m)
 endif()
 
-add_test(NAME unittest COMMAND unittest)
+include(GoogleTest)
+gtest_discover_tests(unittest)
+
+# Zero-dependency C99 bare-metal verification suite (also executed on QEMU Cortex-M7).
+add_executable(test_target_baremetal test_target_baremetal.c)
+set_target_properties(test_target_baremetal PROPERTIES
+    C_STANDARD 99
+    C_STANDARD_REQUIRED ON
+    C_EXTENSIONS OFF)
+target_include_directories(test_target_baremetal PRIVATE ../include ../src)
+target_link_libraries(test_target_baremetal TRICALstatic)
+if(TRICAL_DISABLE_ASSERTS)
+    target_compile_definitions(test_target_baremetal PRIVATE NDEBUG)
+endif()
+if(TRICAL_NO_LIBM)
+    target_compile_definitions(test_target_baremetal PRIVATE TRICAL_NO_LIBM=1)
+endif()
+if(UNIX)
+    target_link_libraries(test_target_baremetal m)
+endif()
+add_test(NAME test_target_baremetal COMMAND test_target_baremetal)
+
 add_custom_target(check COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure
-    DEPENDS unittest)
+    DEPENDS unittest test_target_baremetal)
 
 # Timing of the public API; not run as part of the tests.
 add_executable(benchmark benchmark.c)
 set_target_properties(benchmark PROPERTIES C_STANDARD 99)
 target_link_libraries(benchmark TRICALstatic)
+if(UNIX)
+    target_link_libraries(benchmark m)
+endif()

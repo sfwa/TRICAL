@@ -1,0 +1,90 @@
+schema_version = 1
+
+# Online Update Pipeline, Spatial Cell Gating & Outlier/Glitch Filtering (src/TRICAL.c)
+
+[[requirement]]
+id = "REQ-EST-001"
+level = "HLR"
+title = "Bounded-time online estimator update with spatial gating and fault tolerance"
+text = "TRICAL_estimate_update shall accept raw 3-axis measurements and optional reference field directions, handle caller-restored state, reject non-finite or implausible samples and isolated glitches, prevent stationary-sensor over-weighting via spatial cells, recover from sustained sensor shifts, and schedule bounded-time ellipsoid refits."
+rationale = "Enables continuous unattended flight calibration resistant to rest bias, glitches, magnetic disturbances, and hardware swaps."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "src/TRICAL.c#TRICAL_estimate_update"
+
+[[requirement]]
+id = "REQ-EST-002"
+level = "LLR"
+parent = "REQ-EST-001"
+title = "Bit-pattern float finiteness and squared distance utilities"
+text = "_isfinite_f shall inspect IEEE-754 single-precision exponent bits via memcpy to reject NaN and infinity even under aggressive optimization; _isfinite3_f shall verify all three components are finite; _distance2 shall compute squared Euclidean distance between two 3-vectors."
+rationale = "Guarantees portable, strict-aliasing-safe finiteness checks and fast spatial gating arithmetic."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "src/TRICAL.c#_isfinite_f"
+
+[[requirement]]
+id = "REQ-EST-003"
+level = "LLR"
+parent = "REQ-EST-001"
+title = "External state-write detection, restart, and rollback"
+text = "_state_written shall detect caller modifications to instance->state by comparing against priv.published; TRICAL_estimate_update shall restart estimation from a valid written state via _trical_start, or restore priv.published if the written state is unusable."
+rationale = "Supports restoring persisted calibration parameters while ensuring corrupt caller writes cannot poison the estimator."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "src/TRICAL.c#_state_written"
+
+[[requirement]]
+id = "REQ-EST-004"
+level = "LLR"
+parent = "REQ-EST-001"
+title = "Input finiteness/norm gating, counter saturation, and lazy initialization"
+text = "TRICAL_estimate_update shall ignore calls with non-finite measurements or unusable field_norm outside [TRICAL_NORM_MIN, TRICAL_NORM_MAX], increment measurement_count with saturation at UINT_MAX for valid calls, and lazily initialize normalized coordinates via _trical_start when not yet started."
+rationale = "Protects estimator state from invalid inputs and integer wraparound over indefinite mission durations."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "src/TRICAL.c#TRICAL_estimate_update"
+
+[[requirement]]
+id = "REQ-EST-005"
+level = "LLR"
+parent = "REQ-EST-001"
+title = "Spatial cell containment check and LRU cell rotation"
+text = "_cell_contains shall test whether a measurement lies strictly within priv.gate of a populated cell centre with finite squared distance; _cell_change shall promote a matching recently visited cell (among TRICAL_NUM_CELLS) to slot 0 or evict the oldest cell to start a new cell at slot 0."
+rationale = "Bounds weight accumulated by a stationary or oscillating sensor visiting a small number of orientations."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "src/TRICAL.c#_cell_contains"
+
+[[requirement]]
+id = "REQ-EST-006"
+level = "LLR"
+parent = "REQ-EST-001"
+title = "Cell quota enforcement, centre averaging, moment and reference accumulation"
+text = "_measurement_use shall switch cells when !in_cell, drop samples once cell_count[0] reaches cell_quota, refine cell_centre[0] over the first TRICAL_GATE_AVERAGE samples, accumulate normalized monomial moments, accumulate unit-normalized finite reference cross-sums with reference_count saturating at UINT_MAX, and increment pending with saturation at 0xffffu."
+rationale = "Ensures uniform spatial weighting, unbiased cell centering under noise, and overflow-safe counters."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "src/TRICAL.c#_measurement_use"
+
+[[requirement]]
+id = "REQ-EST-007"
+level = "LLR"
+parent = "REQ-EST-001"
+title = "Plausibility gating, implausible-run tracking, and sustained-shift recovery"
+text = "_run_extended shall track consecutive implausible readings of the same kind within TRICAL_RANGE * scale of reject_anchor, saturating reject_count at 0xffffu and setting reject_moved once readings span at least priv.gate; TRICAL_estimate_update shall reject out-of-range readings (restarting via _trical_start after TRICAL_REJECT_LIMIT moved readings) and reject off-ellipsoid readings exceeding fit_gate until TRICAL_OUTLIER_RUN moved readings prove the estimate is stale."
+rationale = "Prevents spikes, garbage bursts, and stuck/saturated sensors from corrupting calibration while allowing autonomous recovery after real sensor shifts."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "src/TRICAL.c#_run_extended"
+
+[[requirement]]
+id = "REQ-EST-008"
+level = "LLR"
+parent = "REQ-EST-001"
+title = "Delayed candidate glitch suppression and cadence-throttled refit trigger"
+text = "TRICAL_estimate_update shall treat reference_field equal to measurement or containing non-finite components as absent, hold the first reading leaving cell 0 as a candidate until a subsequent non-cell-0 reading confirms motion (discarding the candidate if the sensor returns to cell 0), and invoke _trical_refit on cell changes once moments[0] >= TRICAL_REFIT_MIN_COUNT and pending meets min(moments[0]/TRICAL_REFIT_FRACTION, TRICAL_REFIT_INTERVAL)."
+rationale = "Eliminates single-sample spatial glitches before they enter running sums and bounds refit CPU load during rapid rotation."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "src/TRICAL.c#TRICAL_estimate_update"

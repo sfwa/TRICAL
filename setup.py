@@ -48,7 +48,7 @@ tri-axial field sensors (e.g. magnetometers).""",
     package_dir={"": "python"},
     packages=["TRICAL"],
     package_data={
-        "TRICAL": list(LIBRARY_NAMES) + ["viz.html"]
+        "TRICAL": list(LIBRARY_NAMES)
     },
     license="MIT License",
     classifiers=[
