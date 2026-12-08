@@ -1,0 +1,24 @@
+menu "sfwa/TRICAL"
+
+config TRICAL_WIDE_FLOAT
+    bool "Use float instead of double for running sums and ellipsoid fit"
+    default n
+    help
+      Defines TRICAL_WIDE_TYPE=float publicly on the TRICAL component. Leave
+      disabled (double, recommended) unless double-precision arithmetic is
+      unaffordable for your target.
+
+config TRICAL_NO_LIBM
+    bool "Build without <math.h> or libm dependency"
+    default n
+    help
+      Use TRICAL's built-in IEEE-754 software square root instead of <math.h>.
+
+config TRICAL_DISABLE_ASSERTS
+    bool "Define NDEBUG when building TRICAL"
+    default n
+    help
+      Compile out defensive assert() preconditions while retaining runtime
+      range and finiteness guards.
+
+endmenu

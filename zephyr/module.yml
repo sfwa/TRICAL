@@ -1,0 +1,4 @@
+name: sfwa_trical
+build:
+  cmake: zephyr
+  kconfig: zephyr/Kconfig

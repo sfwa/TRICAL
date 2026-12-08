@@ -1,5 +1,42 @@
 cmake_minimum_required(VERSION 3.10)
 
+# When included as an ESP-IDF component (via idf_component.yml, components/, or
+# EXTRA_COMPONENT_DIRS), register with idf_component_register() and return before
+# defining standalone CMake project/install targets. Guard on COMPONENT_DIR matching
+# this directory so add_subdirectory() from another ESP-IDF component still gets the
+# standard CMake library targets below.
+if(ESP_PLATFORM AND DEFINED COMPONENT_DIR)
+    get_filename_component(_trical_comp_dir "${COMPONENT_DIR}" REALPATH)
+    get_filename_component(_trical_cur_dir "${CMAKE_CURRENT_LIST_DIR}" REALPATH)
+    if(_trical_comp_dir STREQUAL _trical_cur_dir)
+        idf_component_register(
+            SRCS "src/TRICAL.c" "src/fit.c"
+            INCLUDE_DIRS "include"
+            PRIV_INCLUDE_DIRS "src"
+        )
+        if(NOT CMAKE_BUILD_EARLY_EXPANSION)
+            set_target_properties(${COMPONENT_LIB} PROPERTIES
+                C_STANDARD 99
+                C_STANDARD_REQUIRED ON
+                C_EXTENSIONS OFF)
+            target_compile_options(${COMPONENT_LIB} PRIVATE
+                -Wall -Wextra -Wpedantic -Wshadow -Wconversion
+                -Wdouble-promotion -Wstrict-prototypes -Wmissing-prototypes
+                -Wcast-qual)
+            if(CONFIG_TRICAL_WIDE_FLOAT)
+                target_compile_definitions(${COMPONENT_LIB} PUBLIC TRICAL_WIDE_TYPE=float)
+            endif()
+            if(CONFIG_TRICAL_NO_LIBM)
+                target_compile_definitions(${COMPONENT_LIB} PRIVATE TRICAL_NO_LIBM=1)
+            endif()
+            if(CONFIG_TRICAL_DISABLE_ASSERTS)
+                target_compile_definitions(${COMPONENT_LIB} PRIVATE NDEBUG)
+            endif()
+        endif()
+        return()
+    endif()
+endif()
+
 # The version is written once, in include/TRICAL.h.
 include(${CMAKE_CURRENT_LIST_DIR}/cmake/ReadVersion.cmake)
 read_version(${CMAKE_CURRENT_LIST_DIR}/include/TRICAL.h TRICAL trical_version trical_version_prerelease)
