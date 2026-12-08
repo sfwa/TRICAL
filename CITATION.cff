@@ -1,0 +1,98 @@
+cff-version: 1.2.0
+type: software
+message: "If you use this software, please cite it using the metadata from this file."
+title: "TRICAL"
+version: "2.0.0-dev"
+abstract: >-
+  Real-time scale, bias, and alignment calibration library for tri-axial field
+  sensors such as magnetometers and accelerometers, written in ISO C99 with
+  zero dynamic memory allocation, zero static RAM, and an optional libm-free
+  build.
+authors:
+  - family-names: "Dyer"
+    given-names: "Ben"
+repository-code: "https://github.com/sfwa/TRICAL"
+url: "https://github.com/sfwa/TRICAL"
+license: MIT
+keywords:
+  - magnetometer
+  - accelerometer
+  - calibration
+  - ellipsoid-fitting
+  - hard-iron
+  - soft-iron
+  - imu
+  - sensor-calibration
+  - embedded
+  - c99
+references:
+  - type: article
+    title: "Overviews of Optimization Techniques for Geometric Estimation"
+    authors:
+      - family-names: "Kanatani"
+        given-names: "Kenichi"
+    journal: "Memoirs of the Faculty of Engineering, Okayama University"
+    volume: 47
+    start: 1
+    end: 18
+    year: 2013
+    doi: "10.18926/49320"
+  - type: article
+    title: "Consistent least squares fitting of ellipsoids"
+    authors:
+      - family-names: "Markovsky"
+        given-names: "Ivan"
+      - family-names: "Kukush"
+        given-names: "Alexander"
+      - family-names: "Van Huffel"
+        given-names: "Sabine"
+    journal: "Numerische Mathematik"
+    volume: 98
+    issue: 1
+    start: 177
+    end: 194
+    year: 2004
+    doi: "10.1007/s00211-004-0526-9"
+  - type: article
+    title: "Estimation of planar curves, surfaces, and nonplanar space curves defined by implicit equations with applications to edge and range image segmentation"
+    authors:
+      - family-names: "Taubin"
+        given-names: "Gabriel"
+    journal: "IEEE Transactions on Pattern Analysis and Machine Intelligence"
+    volume: 13
+    issue: 11
+    start: 1115
+    end: 1138
+    year: 1991
+    doi: "10.1109/34.103273"
+  - type: article
+    title: "Geometric Approach to Strapdown Magnetometer Calibration in Sensor Frame"
+    authors:
+      - family-names: "Vasconcelos"
+        given-names: "José F."
+      - family-names: "Elkaim"
+        given-names: "Gabriel"
+      - family-names: "Silvestre"
+        given-names: "Carlos"
+      - family-names: "Oliveira"
+        given-names: "Paulo"
+      - family-names: "Cardeira"
+        given-names: "Bruno"
+    journal: "IEEE Transactions on Aerospace and Electronic Systems"
+    volume: 47
+    issue: 2
+    start: 1293
+    end: 1306
+    year: 2011
+    doi: "10.1109/TAES.2011.5751259"
+  - type: article
+    title: "Attitude Determination Using Vector Observations and the Singular Value Decomposition"
+    authors:
+      - family-names: "Markley"
+        given-names: "F. Landis"
+    journal: "Journal of the Astronautical Sciences"
+    volume: 36
+    issue: 3
+    start: 245
+    end: 258
+    year: 1988

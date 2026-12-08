@@ -22,6 +22,8 @@ calibration estimates, convergence, or outlier rejection).
   packaging checks, plus CI version synchronization checks for `library.json`
   and `idf_component.yml`.
 - Live `sfwa/qa` status badges in `README.md` published via GitHub OIDC.
+- Citation metadata in `CITATION.cff` (CFF 1.2.0) with algorithmic paper
+  references and CI version synchronization checks.
 
 ### Changed
 

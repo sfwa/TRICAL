@@ -169,11 +169,12 @@ have passed:
    - set the version in [`include/TRICAL.h`](include/TRICAL.h):
      `TRICAL_VERSION_MAJOR`, `_MINOR`, `_PATCH`, `TRICAL_VERSION_PRERELEASE`
      (`"rc.1"` for a candidate, `""` for a release) and `TRICAL_VERSION_STRING`
-     to match, and update `"version"` in [`library.json`](library.json) and
-     `version:` in [`idf_component.yml`](idf_component.yml) to the same string.
-     Both CMake and `setup.py` read the version from this header, CMake refuses
-     to configure if the string and numbers disagree, and CI checks that the
-     registry manifests agree;
+     to match, and update `"version"` in [`library.json`](library.json),
+     `version:` in [`idf_component.yml`](idf_component.yml), and `version:` in
+     [`CITATION.cff`](CITATION.cff) to the same string. Both CMake and
+     `setup.py` read the version from this header, CMake refuses to configure
+     if the string and numbers disagree, and CI checks that the registry
+     manifests and citation metadata agree;
    - rename `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) to
      `## [X.Y.Z] - YYYY-MM-DD` (or `X.Y.Z-rc.N`) and start a new empty
      `## [Unreleased]`;
@@ -190,9 +191,13 @@ have passed:
 4. Create a GitHub Release from the tag. Mark a candidate as a pre-release.
    Curate the release notes from the changelog section, adding numerical
    changes, Cortex-M resource deltas, known limitations, migration guidance,
-   and contributors.
-5. On `master`, open a PR setting `include/TRICAL.h`, `library.json`, and
-   `idf_component.yml` to the next planned version with
+   and contributors. If Zenodo–GitHub integration is enabled, publishing a
+   non-prerelease GitHub Release archives the release from `CITATION.cff` and
+   mints a version DOI plus (on the first archived release) a permanent Concept
+   DOI; record that Concept DOI in `CITATION.cff` under `identifiers:` after
+   the first archived release.
+5. On `master`, open a PR setting `include/TRICAL.h`, `library.json`,
+   `idf_component.yml`, and `CITATION.cff` to the next planned version with
    `TRICAL_VERSION_PRERELEASE "dev"`.
 
 A published tag is never moved, deleted and re-created, or force-pushed. A
