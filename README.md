@@ -336,7 +336,8 @@ CI enforces the `sfwa/qa` v0.2.0 embedded verification pipeline defined in
   `default`, `wide-float`, `no-libm`, and `no-libm-float` builds on x86-64 and
   arm64;
 * bidirectional requirements traceability (`spec/reqs/*.toml`);
-* MISRA C:2012 static analysis ratchet (`docs/misra_baseline.json`);
+* MISRA C:2012 static analysis in `strict` mode (0 undeviated findings; audited
+  deviations in `docs/misra_deviations.toml`);
 * Cortex-M7 bare-metal symbol, Flash/RAM/stack resource, DO-332 deactivated
   code, and QEMU target execution checks (`CCR.DIV_0_TRP=1`,
   `CCR.UNALIGN_TRP=1`).

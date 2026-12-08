@@ -52,11 +52,10 @@ description = "Unit test suite with single-precision wide sums and TRICAL_NO_LIB
 cmake_args = ["-DTRICAL_WIDE_TYPE=float", "-DTRICAL_NO_LIBM=ON"]
 
 [misra]
-mode = "ratchet"
+mode = "strict"
 c_standard = "c2012"
 cpp_standard = "none"
 deviations = "docs/misra_deviations.toml"
-baseline = "docs/misra_baseline.json"
 fail_on_stale_deviations = true
 require_all_sources_analyzed = true
 cppcheck_platform = "arm32-wchar_t4"
