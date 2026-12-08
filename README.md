@@ -7,6 +7,24 @@ It is written in ISO C99 with zero dynamic memory allocation, zero static RAM,
 less than 1 KiB of caller-owned state, single-precision arithmetic on the
 per-sample path, and an optional `libm`-free build (`TRICAL_NO_LIBM=ON`).
 
+## Releases
+
+[![Latest release](https://img.shields.io/github/v/release/sfwa/TRICAL?include_prereleases&sort=semver)](https://github.com/sfwa/TRICAL/releases)
+
+TRICAL uses [Semantic Versioning](https://semver.org), sharing the same
+release process as [UKF](https://github.com/sfwa/ukf) and
+[NMPC](https://github.com/sfwa/nmpc). Version numbers start at 2 (the earlier
+UKF-based implementation counts as version 1). `master` carries `2.0.0-dev`,
+the work towards `2.0.0`. Once there is a release or release candidate,
+[pin it by its tag](RELEASING.md#using-a-release).
+
+- [RELEASING.md](RELEASING.md): the compatibility contract (C99 source
+  compatibility, compiled static/shared library and `TRICAL_WIDE_TYPE`
+  rules, Python bindings, and `sfwa/qa` gates), numerical-change policy, and
+  how releases are made.
+- [CHANGELOG.md](CHANGELOG.md): what has changed in each release.
+- [CONTRIBUTING.md](CONTRIBUTING.md): what a pull request needs.
+
 ## Comparison
 
 Arm Cortex-M4F (`fpv4-sp-d16`, `-mfloat-abi=hard`, GCC 14.3): linked Flash
