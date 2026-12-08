@@ -41,8 +41,8 @@ next planned version with "dev".
 #define TRICAL_VERSION_MAJOR 2
 #define TRICAL_VERSION_MINOR 0
 #define TRICAL_VERSION_PATCH 0
-#define TRICAL_VERSION_PRERELEASE "rc.1"
-#define TRICAL_VERSION_STRING "2.0.0-rc.1"
+#define TRICAL_VERSION_PRERELEASE "dev"
+#define TRICAL_VERSION_STRING "2.0.0-dev"
 
 /* One number for comparisons in the preprocessor: 20000 for 2.0.0, 20103 for 2.1.3. */
 #define TRICAL_VERSION \
