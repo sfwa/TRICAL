@@ -1,358 +1,370 @@
 # TRICAL
 
-TRICAL is a real-time scale and bias calibration algorithm for tri-axial
-field sensors (e.g. magnetometers and accelerometers).
+TRICAL is a real-time scale, bias, and alignment calibration library for
+tri-axial field sensors such as magnetometers and accelerometers.
 
-It's designed for embedded use: C99 with no dependencies beyond `libm`, no
-dynamic allocation, single-precision arithmetic in the per-sample path, and
-less than a kilobyte of state.
-
+It is written in ISO C99 with zero dynamic memory allocation, zero static RAM,
+less than 1 KiB of caller-owned state, single-precision arithmetic on the
+per-sample path, and an optional `libm`-free build (`TRICAL_NO_LIBM=ON`).
 
 ## Overview
 
-TRICAL is configured with an expected field norm (defaulting to 1.0). In the
-case of a magnetometer, this would be the magnitude of _B_ at its current
-location (as output by the WMM, for example).
+TRICAL is configured with an expected field norm (defaulting to `1.0f`), such
+as the local geomagnetic field magnitude _B_ from the WMM for a magnetometer or
+standard gravity for an accelerometer.
 
-The input to the calibration process is a sequence of 3-vectors representing
-the field readings from the sensor. These are in the same units as the field
-norm.
+Input is a sequence of raw 3-vector sensor readings in the same units as the
+field norm. TRICAL estimates a 3-vector bias `b` and a 3×3 scale error matrix
+`D` (row-major) such that a calibrated reading is:
 
-The calibration parameters used are a 3-vector representing the estimated
-bias, and a 3x3 matrix representing the estimated scale factor error. A
-calibrated reading is `(I + D)(reading - b)`.
+```
+calibrated = (I + D)(reading - b)
+```
 
-These parameters allow a magnetometer to be corrected for hard and soft iron
-distortion, sensor bias, sensor scale error, sensor non-orthogonality, and
-(if you supply the expected field direction with each reading) misalignment
-of the sensor relative to the field. An accelerometer can be corrected for
-bias, scale error, non-orthogonality, and misalignment.
+For a magnetometer, these parameters correct hard-iron and soft-iron
+distortion, bias, scale error, non-orthogonality, and (when a reference field
+direction is supplied) sensor-to-body misalignment. For an accelerometer, they
+correct bias, scale error, non-orthogonality, and misalignment.
 
+### Algorithm
 
-## How it works
+Readings from a sensor rotated through a constant-magnitude field lie on an
+ellipsoid. TRICAL fits that ellipsoid incrementally:
 
-The readings of a sensor with a bias and scale errors, turned through a
-field of constant magnitude, lie on an ellipsoid. TRICAL fits that ellipsoid:
+* Each accepted reading adds to 35 running sums (the fourth-order monomials of
+  the normalised readings). Because the sums are order-independent and do not
+  depend on the current estimate, early readings carry the same weight as late
+  ones and there is no linearisation around a prior state.
+* When the sensor moves into a new spatial cell, TRICAL solves a 10×10
+  symmetric eigenproblem with Taubin's normalisation, Kanatani's hyper-accurate
+  correction, and renormalisation iteration to remove noise-induced bias.
+* Along directions weakly constrained by the collected readings, a prior holds
+  the scale factors (and, for small offsets, the bias) near the initial
+  estimate. Its weight scales with the estimated measurement noise and tightens
+  when the data remain consistent with the initial ellipsoid.
+* An ellipsoid fixes the calibration only up to a rotation. Without a reference
+  field, the scale matrix is constrained to be symmetric. When an expected
+  field direction is supplied, TRICAL solves Wahba's problem in closed form
+  from 12 additional running cross-sums to recover the alignment rotation.
 
-* Each reading used adds to 35 running sums (the moments of the readings up
-  to fourth order), which are all that a least-squares fit of a quadric
-  surface needs. So the cost per reading is a few dozen multiply-adds; and
-  since the sums don't depend on the order of the readings or on the
-  estimate at the time, early readings are worth as much as late ones, and
-  there's no linearisation to go wrong.
-* The fit itself is a 10x10 symmetric eigenproblem, solved whenever the
-  sensor has turned far enough to have something new to say (see "cells"
-  below). It includes the correction for the bias that measurement noise
-  causes in such fits (Taubin's normalisation, with the "hyper-accurate"
-  term and renormalisation iteration of Kanatani), and is as accurate as a
-  batch maximum-likelihood fit to the same readings.
-* Where the readings don't determine the ellipsoid -- the sensor hasn't
-  moved much yet, or has only turned about one axis -- a prior holds the
-  scale factors, and less firmly the bias, at their initial values. Its
-  strength is derived from the measurement noise, which TRICAL estimates
-  from the readings; and it is much stronger for as long as the readings
-  don't contradict the initial estimate, so that a calibration which is
-  already right stays right.
-* An ellipsoid determines the calibration only up to a rotation. Without
-  further information TRICAL takes the scale matrix to be symmetric. If the
-  expected field direction is supplied with the readings, the rotation that
-  best aligns the calibrated readings with it is found as well (Wahba's
-  problem, in closed form from twelve more running sums).
-
-The details and references are in the comments in `src/fit.c`.
-
-Earlier versions of TRICAL used an unscented Kalman filter for the same
-job. The interface is the same, but the behaviour is not; see "Changes from
-version 1" below.
-
+Mathematical details and references are documented in `src/fit.c`.
 
 ## Usage
 
-First, `#include "TRICAL.h"`, and declare a `TRICAL_instance_t` in whatever
-scope is appropriate. Call `TRICAL_init(…)` with your TRICAL instance as a
-parameter, then (if desired) set the expected field norm and measurement
-noise.
-
-The field norm should be the magnitude of the calibrated readings; TRICAL will
-scale your measurements to reach that value. The readings themselves should
-be in roughly the same units, i.e. have about that magnitude once the bias is
-removed. If they aren't (raw ADC counts, say) then tell TRICAL the conversion
-by writing an initial scale estimate to the instance's `state` before the
-first update -- see "Units" below.
-
-The measurement noise should be something like the standard deviation of your
-measurement error. It's not at all critical: TRICAL estimates the noise from
-the readings, and only uses your value (limited to between 3% and 5% of the
-field norm) until it has done so.
-
-Once you've initialized the instance, you can start giving it sensor readings
-to use in estimating the calibration parameters. These readings are passed in
-via `TRICAL_estimate_update(…)`, along with the expected field direction if
-you have one (pass `NULL` if not); you can get the current calibration
-estimate using `TRICAL_estimate_get(…)`.
-
-To apply the current calibration estimate to a measurement, just call
-`TRICAL_measurement_calibrate(…)`.
+Include `TRICAL.h`, allocate a `TRICAL_instance_t`, initialize it with
+`TRICAL_init`, and configure the field norm and initial noise estimate. Pass
+raw sensor readings (and optionally the expected field direction, or `NULL`) to
+`TRICAL_estimate_update`, and apply the current calibration to readings with
+`TRICAL_measurement_calibrate`.
 
 ```c
+#include <stddef.h>
 #include "TRICAL.h"
 
-TRICAL_instance_t global_instance;
+static TRICAL_instance_t cal;
 
-/* ... */
-
-void your_init_proc(void) {
-    /* ... */
-
-    TRICAL_init(&global_instance);
-    TRICAL_norm_set(&global_instance, 60.0);
-    TRICAL_noise_set(&global_instance, 1.5);
+void sensor_cal_init(void) {
+    TRICAL_init(&cal);
+    TRICAL_norm_set(&cal, 60.0f);
+    TRICAL_noise_set(&cal, 1.5f);
 }
 
-void your_sensor_read_proc(void) {
-    float sensor_reading[3], expected_field[3];
-
-    /* ... */
-
-    TRICAL_estimate_update(&global_instance, sensor_reading, expected_field);
-
-    /* ... */
-
-    float calibrated_reading[3];
-    TRICAL_measurement_calibrate(&global_instance, sensor_reading,
-                                 calibrated_reading);
-
-    /* Now use calibrated_reading as an input to your AHRS or whatever */
+void sensor_cal_step(const float raw[3], const float expected_field[3],
+                     float calibrated[3]) {
+    TRICAL_estimate_update(&cal, raw, expected_field);
+    TRICAL_measurement_calibrate(&cal, raw, calibrated);
 }
 ```
 
-### Things worth knowing
+### Public API
 
-**Cells.** TRICAL groups readings into cells about a tenth of the field norm
-across (more if the sensor is noisy), uses at most 64 readings from a cell,
-and re-fits when the sensor moves to another cell. It remembers the last
-four cells, so going back and forth between a few places doesn't keep adding
-readings either. So a sensor at rest costs next to nothing and doesn't swamp
-the estimate, and a moving one costs one fit per cell, not per reading. It
-also means that `state` only changes when the sensor has moved, and can be a
-few readings behind.
+| Function | Description |
+|---|---|
+| `TRICAL_init(inst)` | Zeroes state and sets defaults (`field_norm = 1.0f`, `measurement_noise = 1e-6f`). |
+| `TRICAL_reset(inst)` | Clears learned sums and resets bias/scale to identity; preserves norm, noise setting, and count. |
+| `TRICAL_norm_set(inst, norm)` | Sets expected field magnitude in `[1e-12f, 1e12f]`; rescales any existing estimate. |
+| `TRICAL_norm_get(inst)` | Returns the configured field norm. |
+| `TRICAL_noise_set(inst, noise)` | Sets the initial assumed measurement noise standard deviation (`noise > 0`). |
+| `TRICAL_noise_get(inst)` | Returns the configured initial noise setting. |
+| `TRICAL_noise_estimate_get(inst)` | Returns the RMS residual distance of readings from the fitted ellipsoid (`0.0f` until estimated). |
+| `TRICAL_measurement_count_get(inst)` | Returns the count of valid (finite) measurements supplied to `TRICAL_estimate_update`. |
+| `TRICAL_estimate_update(inst, raw, ref)` | Incorporates a raw reading and optional reference direction (`NULL` or `raw` if unavailable). |
+| `TRICAL_estimate_get(inst, bias, scale)` | Copies the 3-vector bias and 3×3 row-major scale error matrix `D`. |
+| `TRICAL_estimate_get_ext(inst, bias, scale, bias_var, scale_var)` | Same as `TRICAL_estimate_get`, plus approximate parameter variances. |
+| `TRICAL_measurement_calibrate(inst, raw, out)` | Computes `(I + D)(raw - b)`. `raw` and `out` may alias. |
 
-**Partial coverage.** If the sensor only turns about one axis, the readings
-lie on a ring, which fixes some of the calibration parameters and not others.
-The calibrated field will have the right magnitude for the orientations the
-sensor has been in; elsewhere it depends on how good the initial estimate
-was. If that was right (a calibration you saved earlier, say), it stays
-right; if not, the estimate improves as soon as the sensor moves somewhere
-new.
+Do not pass calibrated readings from `TRICAL_measurement_calibrate` back into
+`TRICAL_estimate_update`; the estimator requires raw sensor readings.
 
-**The expected field direction** only affects the rotation part of the
-calibration. It needn't be accurate reading-by-reading (errors average out),
-and only its direction matters, not its magnitude.
+### Operational behaviour
 
-**Saving and restoring.** `state` (12 floats: the bias, then the scale
-matrix in row-major order) is the calibration. You can copy it out, and you
-can write a saved calibration back into it at any time, including before the
-first update: TRICAL notices, and carries on from the calibration you wrote,
-treating it as its initial estimate. It is left exactly as you wrote it
-until the sensor has moved enough for there to be something to learn, and
-it is only changed much if the readings then contradict it. Values that
-can't be a calibration (not finite, or a singular scale matrix) are
-discarded.
+**Cell gating and refit cadence.** Readings are grouped into spatial cells
+roughly 10% of the field norm across (widened proportionally when measurement
+noise is high). TRICAL uses at most 64 readings per cell, remembers the 4 most
+recently visited cells, and triggers a refit when the sensor moves to a new
+cell (at most once every 8 used readings once past the initial warm-up). A
+stationary sensor therefore adds minimal CPU load and cannot dominate the fit.
 
-**Units.** TRICAL works out the scale of the readings for itself if they are
-between about a quarter and six times the size that the field norm implies
-(more slowly, the further off they are). If they are in quite different
-units from the field norm, say so by writing the conversion as the initial
-scale estimate, after `TRICAL_init(…)` and before the first update. For a
-sensor that reports about 1500 counts per unit of field:
+**Partial coverage and reference directions.** When the sensor rotates about a
+single axis, readings lie on a ring that constrains only a subset of
+parameters. Calibrated magnitudes remain accurate along visited orientations
+while unconstrained axes stay near the initial estimate until new orientations
+are observed. The optional `reference_field` argument affects only the
+rotational component of the scale matrix; only its direction is used, and
+zero-mean per-sample errors average out over time.
+
+**Saving, restoring, and resetting state.** `instance.state` (12 floats: bias
+`state[0..2]`, followed by row-major `D` in `state[3..11]`) may be copied out
+for persistence and written back at any time, including before the first
+update. TRICAL detects caller writes to `state` and restarts estimation using
+the written calibration as its prior; non-finite or singular matrices are
+rejected and the previous valid state is restored. Call `TRICAL_reset` if the
+sensor environment changes permanently.
+
+**Units and dynamic field norms.** Raw readings should be within roughly
+0.25× to 6× of `field_norm` after bias removal. For raw ADC counts in a
+different scale (for example, 1500 counts per field unit), initialize the
+diagonal of `state` after `TRICAL_init` and before the first update:
 
 ```c
-global_instance.state[3] = global_instance.state[7] =
-    global_instance.state[11] = 1.0f / 1500.0f - 1.0f;
+cal.state[3] = cal.state[7] = cal.state[11] = (1.0f / 1500.0f) - 1.0f;
 ```
 
-(`state` holds the scale matrix less the identity in single precision, so a
-conversion factor of 1/1500 is held to about one part in 10,000, and a
-smaller one to less. If that matters, change the units of the field norm
-instead.)
+Because `D` stores `scale - I` in single precision, very small scale factors
+lose relative precision; in that case, express `field_norm` in sensor units
+instead. `TRICAL_norm_set` may be called at any time, including per reading
+when tracking a spatial field model.
 
-**The field norm** can be changed at any time, and as often as you like --
-if it comes from a field model that is evaluated for every reading, say.
+**Diagnostics.** `TRICAL_noise_estimate_get` reports the RMS distance of
+measurements from the fitted ellipsoid in measurement units. Values well above
+the sensor's intrinsic noise indicate time-varying interference or a changing
+ambient field. `TRICAL_estimate_get_ext` computes approximate parameter
+variances via a 10×10 Cholesky solve and numerical Jacobian; call it at
+telemetry rates, outside fast sensor loops.
 
-**Starting again.** `TRICAL_reset(…)` discards what has been learned and
-returns the estimate to zero bias and no scale error (so write your initial
-scale estimate again, if you used one), keeping the field norm and noise
-settings. Use it if the sensor or its surroundings change: TRICAL doesn't
-forget old readings by itself. (It does start again by itself after a few
-hundred readings in a row that are nowhere near the old ones, if they hang
-together and aren't all the same.)
+**Outlier and glitch rejection.** `TRICAL_estimate_update` ignores:
 
-**How good is it?** `TRICAL_noise_estimate_get(…)` returns the RMS distance
-of the readings from the fitted ellipsoid, in the units of the readings. If
-that's much more than your sensor's noise, the readings don't lie on an
-ellipsoid -- there's interference, or the field norm is changing.
-`TRICAL_estimate_get_ext(…)` gives approximate variances of the estimates,
-which are large for whatever the readings so far don't determine.
+* non-finite measurements;
+* readings far outside the plausible range around the running mean;
+* once an estimate exists, readings whose calibrated norm deviates from
+  `field_norm` by more than `max(25%, 8 * noise)`, unless 64 consecutive
+  readings arrive from distinct locations (indicating the estimate itself is
+  stale);
+* single-sample glitches that jump out of the current cell and immediately
+  return (a reading that leaves the current cell is held as a candidate until
+  the next sample confirms motion).
 
-**Bad readings.** These are not used:
-
-* readings that aren't finite;
-* readings several field norms away from all the others;
-* once there is an estimate to judge by, readings whose calibrated magnitude
-  is more than 25% (or 8 times the noise, if that is more) from the field
-  norm -- unless 64 of them arrive in a row from more than one place, which
-  means that it's the estimate that is wrong;
-* a reading that is somewhere else entirely when the next one is back where
-  the sensor was: that's a glitch, not a movement. (To tell, a reading that
-  shows the sensor to have moved isn't used until the next one arrives.)
-
-So a sensor that is stuck, saturated or disconnected for a while does no
-harm, however long it lasts.
-
-
-## Resource usage
-
-Measured for version 2.0 with gcc; the Cortex-M4F figures are for
-`-mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -Os`, and the stack
-figures are sums of the frame sizes the compiler reports along the deepest
-call chain.
-
-| | default | `TRICAL_WIDE_TYPE=float` |
-|---|---|---|
-| Instance size | 840 bytes | 568 bytes |
-| Code size (Cortex-M4F) | 19 kB | 14 kB |
-| Stack in `TRICAL_estimate_update` (Cortex-M4F) | 3.1 kB | 1.6 kB |
-| Stack in `TRICAL_estimate_get_ext` (Cortex-M4F) | 3.4 kB | 2.0 kB |
-| Stack in `TRICAL_norm_set` (Cortex-M4F) | 1.2 kB | 0.7 kB |
-
-`TRICAL_estimate_update` does one of three things, with very different costs
-(x86-64 instructions, and approximate time on a 2.1 GHz Xeon):
-
-| | instructions | time |
-|---|---|---|
-| Sensor at rest: nothing to do | 120 | 0.01 µs |
-| Reading added to the running sums | 400-700 (550-850 with a reference) | 0.05 µs |
-| Reading added, and the estimate refitted | 21,000 (23,000 with a reference) | 1.9 µs |
-| Average, sensor turning 1° per reading | 2,400 | 0.25 µs |
-| Average, sensor turning 10° per reading | 3,300 | 0.3 µs |
-
-A refit happens when the sensor has turned into a new cell, and at most once
-every 8 readings (once there are more than a hundred or so). It normally
-needs one matrix factorisation; readings that are hard to make sense of can
-take more, up to a fixed limit of 24.
-
-`TRICAL_measurement_calibrate` takes about 36 instructions.
-
-The running sums and the fit use double precision by default. Everything that
-happens for every reading is single precision apart from the additions to
-the sums (35, or 47 with a reference), so that's a modest cost even without a
-double-precision FPU; the refit is where double precision costs most. If you
-need to avoid double precision altogether, build with
-`-DTRICAL_WIDE_TYPE=float` (everything that includes `TRICAL.h` must be built
-the same way). The calibration is then accurate to about 0.01% of the field
-norm at best, rather than limited only by the noise of the sensor; each time
-131,072 readings have been used the weight of them all is halved, so the
-oldest gradually count for less; and where the readings cover only a small
-part of the ellipsoid, what they leave open is held less precisely (to a
-percent or two of the field norm).
-
-If the time or stack that a refit takes is a problem where your sensor is
-read, call `TRICAL_estimate_update` from somewhere less critical: nothing
-depends on its being called at regular intervals, or for every reading.
-
+Sustained multi-location out-of-range runs (256 samples) automatically restart
+estimation around the new readings while retaining the existing scale factors.
 
 ## Build instructions
 
-Requires `cmake` version 3.10 or higher (or just compile `src/TRICAL.c` and
-`src/fit.c` with `include` and `src` on the include path).
+Requires CMake 3.10 or newer, or compile `src/TRICAL.c` and `src/fit.c`
+directly as C99 with `include` and `src` on the include path.
 
-Create a build directory outside the source tree, then use cmake to generate
-the makefile.
-
-```
-mkdir TRICAL_build
-cd TRICAL_build
-cmake /path/to/TRICAL
+```sh
+cmake -S . -B build
+cmake --build build
 ```
 
-Now, build the library using the `make` command.
+### Build options
 
+| Option | Default | Description |
+|---|---|---|
+| `TRICAL_WIDE_TYPE` | `double` | Type used for the 35 running moments, 12 cross-sums, and eigenproblem (`double` or `float`). |
+| `TRICAL_NO_LIBM` | `OFF` | Disables `<math.h>` and `-lm`; uses built-in IEEE-754 Newton-Raphson square root (`_trical_sqrtf` / `_trical_sqrtd`). |
+| `TRICAL_BUILD_SHARED` | `ON` (`OFF` when cross-compiling) | Builds `libTRICAL.so` / `TRICAL.dll`. |
+| `TRICAL_BUILD_TESTS` | `ON` (`OFF` when cross-compiling) | Builds `unittest`, `test_target_baremetal`, and `benchmark`. |
+| `TRICAL_DISABLE_ASSERTS` | `OFF` | Defines `NDEBUG` to compile out `assert()` preconditions while keeping runtime guards active. |
+| `TRICAL_WARNINGS_AS_ERRORS` | `OFF` | Adds `-Werror` on GCC/Clang. |
 
-## Testing
+**Single-precision accumulators (`-DTRICAL_WIDE_TYPE=float`).** The per-sample
+hot path is always single precision; `double` is used by default for the
+running sums and periodic refits. All translation units sharing a
+`TRICAL_instance_t` must use the same `TRICAL_WIDE_TYPE`. In `float` mode,
+best-case calibration accuracy is limited to roughly 0.01% of the field norm,
+the running sums are halved every 131,072 used readings to prevent significand
+saturation, and weakly constrained directions hold to within a few percent.
 
-The `googletest` library is used for unit testing; an installed copy is used
-if there is one, otherwise cmake (3.14 or higher) downloads it. To build the
-unit tests, use `make unittest`. The unit tests can then be executed by
-running `test/unittest` in the build directory.
+**`libm`-free builds (`-DTRICAL_NO_LIBM=ON` / `-DTRICAL_NO_LIBM=1`).** Removes
+all `<math.h>` includes and `-lm` link dependencies, replacing `sqrtf` and
+`sqrt` with pure ISO C99 IEEE-754 bit-level exponent halving and
+Newton-Raphson iteration (handling zero, negative/NaN, `+Inf`, and positive
+subnormals). This guarantees zero `libm` symbols on every target and compiler,
+including FPU-less cores such as Cortex-M0+, Cortex-M4F builds with
+`TRICAL_WIDE_TYPE=double`, and builds without `-fno-math-errno`. On targets
+with hardware `vsqrt` instructions (Cortex-M7 `fpv5-d16`, or Cortex-M4F
+`fpv4-sp-d16` with `TRICAL_WIDE_TYPE=float`), compiling the default build with
+`-fno-math-errno` also emits zero `libm` calls while using hardware `vsqrt`.
 
-`make benchmark` builds `test/benchmark`, which times the library on
-simulated data.
-
-
-## Python module installation
-
-Requires `cmake` version 3.10 or higher, and Python 3.
-
-Run `pip install .` in this directory to build the C shared library and
-install the Python interface (the `TRICAL` module).
-
-Alternatively, build the shared library as above and set the `TRICAL_LIBRARY`
-environment variable to its path; the module can then be used straight from
-the `python` directory.
-
-Once the module has been installed, you can run the TRICAL batch calibration
-script as follows:
-
+```sh
+# libm-free single-precision static build
+cmake -S . -B build-nolibm \
+  -DTRICAL_WIDE_TYPE=float \
+  -DTRICAL_NO_LIBM=ON \
+  -DTRICAL_DISABLE_ASSERTS=ON \
+  -DTRICAL_BUILD_SHARED=OFF
+cmake --build build-nolibm --target TRICALstatic
 ```
+
+## Footprint and benchmarks
+
+### Instance and static memory
+
+| Configuration | `sizeof(TRICAL_instance_t)` | Static RAM (`.data` + `.bss`) |
+|---|---|---|
+| `default` (`TRICAL_WIDE_TYPE=double`) | 840 B | 0 B |
+| `TRICAL_WIDE_TYPE=float` | 568 B | 0 B |
+
+Sizes are identical on x86-64 and 32-bit Arm Cortex-M. `TRICAL_NO_LIBM` does
+not change struct layout or ABI.
+
+### Arm Cortex-M code size and static stack
+
+Measured with Arm GNU Toolchain 14.3.1 (`-std=c99 -DNDEBUG`, plus
+`-fno-math-errno` for `libm` builds). Stack figures are static worst-case
+call-chain bounds from `-fstack-usage -fcallgraph-info=su`, including
+conservative 16 B leaf bounds for `memcpy`, `memset`, and `memcmp`.
+`TRICAL_measurement_calibrate` uses 0 B stack on Cortex-M4F/M7 and 32 B on
+Cortex-M0+.
+
+| Target & flags | Config | Flash (`.text` + `.rodata`) | `estimate_update` stack | `estimate_get_ext` stack | `norm_set` stack | `libm` calls |
+|---|---|---:|---:|---:|---:|---|
+| Cortex-M7 (`fpv5-d16`, `-Os`) | `double` | 13,932 B | 2,824 B | 3,136 B | 976 B | none |
+| Cortex-M7 (`fpv5-d16`, `-Os`) | `double`, `NO_LIBM` | 14,404 B | 2,896 B | 3,160 B | 1,040 B | none |
+| Cortex-M7 (`fpv5-d16`, `-Os`) | `float` | 13,232 B | 1,536 B | 1,904 B | 568 B | none |
+| Cortex-M7 (`fpv5-d16`, `-Os`) | `float`, `NO_LIBM` | 13,476 B | 1,552 B | 1,912 B | 576 B | none |
+| Cortex-M7 (`fpv5-d16`, `-O2`) | `double` | 16,301 B | 2,800 B | 3,136 B | 952 B | none |
+| Cortex-M7 (`fpv5-d16`, `-O2`) | `double`, `NO_LIBM` | 17,349 B | 2,868 B | 3,164 B | 1,012 B | none |
+| Cortex-M7 (`fpv5-d16`, `-O2`) | `float` | 16,221 B | 1,536 B | 1,888 B | 560 B | none |
+| Cortex-M7 (`fpv5-d16`, `-O2`) | `float`, `NO_LIBM` | 16,949 B | 1,560 B | 1,904 B | 576 B | none |
+| Cortex-M4F (`fpv4-sp-d16`, `-Os`) | `double` | 19,072 B | 3,040 B | 3,264 B | 1,160 B | `sqrt` |
+| Cortex-M4F (`fpv4-sp-d16`, `-Os`) | `double`, `NO_LIBM` | 19,600 B | 3,096 B | 3,312 B | 1,208 B | none |
+| Cortex-M4F (`fpv4-sp-d16`, `-Os`) | `float` | 13,324 B | 1,536 B | 1,904 B | 568 B | none |
+| Cortex-M4F (`fpv4-sp-d16`, `-Os`) | `float`, `NO_LIBM` | 13,568 B | 1,552 B | 1,912 B | 576 B | none |
+| Cortex-M0+ (no FPU, `-Os`) | `double`, `NO_LIBM` | 19,816 B | 3,128 B | 3,328 B | 1,224 B | none |
+| Cortex-M0+ (no FPU, `-Os`) | `float`, `NO_LIBM` | 15,236 B | 1,704 B | 2,000 B | 704 B | none |
+
+With CMake `Release` (`-O3`), loop unrolling increases Cortex-M7 `double` code
+size to 29,181 B Flash (3,032 B `estimate_update` / 3,296 B `estimate_get_ext`
+static call-path stack; 3,680 B measured QEMU `mps2-an500` runtime stack
+high-water mark).
+
+If refit latency or stack depth exceeds what an interrupt or fast sensor loop
+can budget, defer `TRICAL_estimate_update` to a lower-priority task; the
+algorithm does not require fixed-rate or every-sample updates.
+
+### Host benchmarks
+
+Measured on an Intel Xeon @ 2.30 GHz (x86-64, GCC 13.3, `-O3 -DNDEBUG`) over
+200,000 simulated readings per scenario (bulk-loop averages without per-call
+clock overhead):
+
+| Operation | `double` | `float` | `double`, `NO_LIBM` | `float`, `NO_LIBM` |
+|---|---:|---:|---:|---:|
+| `TRICAL_measurement_calibrate` | 5.6 ns | 5.5 ns | 5.3 ns | 5.4 ns |
+| `TRICAL_estimate_update` (at rest) | 12 ns | 12 ns | 11 ns | 12 ns |
+| `TRICAL_estimate_update` (0.1°/sample) | 100 ns (134 ns w/ ref) | 98 ns (121 ns w/ ref) | 149 ns (200 ns w/ ref) | 135 ns (184 ns w/ ref) |
+| `TRICAL_estimate_update` (1°/sample) | 377 ns (462 ns w/ ref) | 334 ns (395 ns w/ ref) | 527 ns (764 ns w/ ref) | 460 ns (595 ns w/ ref) |
+| `TRICAL_estimate_update` (10°/sample) | 513 ns (600 ns w/ ref) | 462 ns (538 ns w/ ref) | 751 ns (954 ns w/ ref) | 623 ns (832 ns w/ ref) |
+| Single refit (`_trical_refit`) | 3.6 µs (4.0 µs w/ ref) | 3.0 µs (3.5 µs w/ ref) | 4.7 µs (6.2 µs w/ ref) | 4.0 µs (4.8 µs w/ ref) |
+| `TRICAL_estimate_get_ext` (with variances) | 14.5 µs | 11.9 µs | 26.8 µs | 21.3 µs |
+
+Each refit typically performs a single 10×10 Cholesky factorisation; difficult
+geometries may iterate up to a fixed budget of `TRICAL_FIT_BUDGET` (24)
+factorisations.
+
+To run the bundled timing harness (`test/benchmark.c`) on your machine:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTRICAL_DISABLE_ASSERTS=ON
+cmake --build build --target benchmark
+./build/test/benchmark
+```
+
+## Testing and verification
+
+The host test suite uses GoogleTest (an installed copy is used if found;
+otherwise CMake 3.14+ fetches `v1.14.0`), alongside a standalone C99 bare-metal
+test harness (`test/test_target_baremetal.c`).
+
+```sh
+cmake -S . -B build
+cmake --build build --target unittest test_target_baremetal
+ctest --test-dir build --output-on-failure
+```
+
+CI enforces the `sfwa/qa` v0.2.0 embedded verification pipeline defined in
+`.sfwa-qa.toml`:
+
+* 100% region, function, line, branch, and MC/DC structural coverage across
+  `default`, `wide-float`, `no-libm`, and `no-libm-float` builds on x86-64 and
+  arm64;
+* bidirectional requirements traceability (`spec/reqs/*.toml`);
+* MISRA C:2012 static analysis ratchet (`docs/misra_baseline.json`);
+* Cortex-M7 bare-metal symbol, Flash/RAM/stack resource, DO-332 deactivated
+  code, and QEMU target execution checks (`CCR.DIV_0_TRP=1`,
+  `CCR.UNALIGN_TRP=1`).
+
+See `docs/safety_manual.md` for pre-qualification boundaries, compiler
+constraints, and integrator verification responsibilities.
+
+## Python module
+
+Requires CMake 3.10+ and Python 3. Install the C shared library and Python
+bindings with:
+
+```sh
+pip install .
+```
+
+Alternatively, build `libTRICAL.so` via CMake and set `TRICAL_LIBRARY` to its
+path to import the package directly from `python/`.
+
+Run the batch calibration CLI with:
+
+```sh
 python -m TRICAL 1.0 1e-6 < /path/to/input.csv > /path/to/output.csv
 ```
 
-(Where `1.0` is the field norm, and `1e-6` is the measurement noise. Change
-those values as appropriate.)
+Arguments are `field_norm` and `measurement_noise`. Each newline-terminated
+input row contains 3 comma-separated raw readings, or 6 values where the last 3
+provide the expected reference field. Calibrated 3-vectors are written to
+`stdout`, and the final calibration estimate is written to `stderr`. Append
+`html` to write a WebGL point-cloud visualisation to `stdout`:
 
-The script reads 3 comma-separated input values per `\n`-terminated line from
-`stdin`, and writes 3 comma-separated calibrated output values to `stdout` per
-input line read. If a line has 6 values, the last 3 are taken to be the
-expected field. Upon completion (EOF on `stdin`), the script outputs the
-calibration estimate to `stderr`.
-
-You can also generate a WebGL point cloud visualisation of the data by
-including `html` after the command:
-
-```
+```sh
 python -m TRICAL 1.0 1e-6 html < /path/to/input.csv > /path/to/output.html
 ```
 
-The HTML data is written to `stdout`, and can be opened in any
-WebGL-supporting browser.
+Run the Python unit tests with:
 
+```sh
+TRICAL_LIBRARY=build/libTRICAL.so python -m unittest discover python/test
+```
 
 ## Compiling with Texas Instruments Code Composer Studio 5
 
-Import the root directory of this project (`TRICAL`) into your workspace. CCS
-should search all contained files, and find the project files. Complete the
-import, and build.
-
+Import the repository root (`TRICAL`) into a CCS workspace to discover the
+included project files and build.
 
 ## Changes from version 1
 
-The functions and the layout of `state` are as they were, so existing code
-should compile and run unchanged. What's different:
+The public function signatures and `state` array layout are unchanged from
+version 1. Key differences:
 
-* `TRICAL_estimate_update(…)` no longer requires the expected field; pass
-  `NULL` (or the reading itself, as some callers did) if you don't have it.
-  With the expected field, the calibration includes the rotation of the
-  sensor relative to it; without, the scale matrix is symmetric.
-* The estimate changes when the sensor has moved to another cell, rather
-  than with every reading; and readings that don't look right are not used
-  (see "Bad readings" above).
-* The measurement noise setting is no longer a tuning parameter, and the
-  field norm no longer needs to be close to 1 for good convergence.
-* `TRICAL_instance_t` has different private contents (and no
-  `state_covariance`); it's 840 rather than 636 bytes.
-* An update is much cheaper on average (see above), but an update that
-  refits the estimate takes about three times as long as every update used
-  to, and needs about 3 kB of stack rather than 1 kB. The library is about
-  19 kB of code on a Cortex-M4F rather than 3 kB.
-* New functions: `TRICAL_reset(…)` and `TRICAL_noise_estimate_get(…)`.
-* `state` can be written as well as read.
+* `TRICAL_estimate_update` accepts `NULL` (or `measurement`) for
+  `reference_field`. Providing a reference aligns the scale matrix rotation to
+  the reference frame; omitting it constrains the scale matrix to be symmetric.
+* The UKF was replaced by cell-gated moment accumulation and hyper-accurate
+  quadric fitting with outlier and glitch rejection.
+* `measurement_noise` is used only as an initial bound until noise is estimated
+  from the data, and `field_norm` no longer needs to be close to `1.0f`.
+* `TRICAL_instance_t` no longer stores `state_covariance`; its size is 840 B
+  (`double`) or 568 B (`float`) instead of 636 B.
+* Average per-sample update cost is lower, while periodic refits take longer
+  and require up to ~3 KiB stack in `double` mode (~1.5 KiB in `float` mode).
+  Cortex-M4F `-Os` code size is ~19.1 KiB (`double`) or ~13.3 KiB (`float`),
+  compared to ~3 KiB in v1.
+* Added `TRICAL_reset`, `TRICAL_noise_estimate_get`, direct caller writes to
+  `instance.state`, and the `TRICAL_NO_LIBM` build option.

@@ -59,3 +59,11 @@ symbol = "TRICAL_BUILD_TESTS"
 files = ["CMakeLists.txt"]
 rationale = "Controls building host GoogleTest and benchmark targets; disabled automatically during bare-metal cross-compilation, static analysis, and coupling builds."
 verification = "Enabled in `[host_tests]`, `[coverage]`, and `sfwa-qa test-report`; disabled in `[embedded]`, `[misra]`, `[resources]`, and `[coupling]`."
+
+[[entry]]
+id = "DEACT-008"
+kind = "compile_option"
+symbol = "TRICAL_NO_LIBM"
+files = ["src/linalg.h", "src/fit.c", "CMakeLists.txt"]
+rationale = "Selects portable IEEE-754 software square-root helpers (`_trical_sqrtf`, `_trical_sqrtd`) and omits `<math.h>` and `-lm` when enabled (`TRICAL_NO_LIBM=1`), supporting freestanding and FPU-less targets without libm."
+verification = "Both `TRICAL_NO_LIBM=0` (`default`, `wide-float`) and `TRICAL_NO_LIBM=1` (`no-libm`, `no-libm-float`) configurations are independently built and verified to 100% structural + MC/DC coverage in CI."

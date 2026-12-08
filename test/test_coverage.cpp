@@ -243,21 +243,22 @@ TEST(Fit, QuadricAndPolarOverflowGuards) {
     }
 
     /* _trical_polar_rotation: finite norm1, norm2 == +Inf at IEEE-754 boundary
-       (verified invariant across FMA contraction and operand-order modes) */
+       (verified invariant across FMA contraction/operand orders and both libm
+       and TRICAL_NO_LIBM square roots) */
     {
         const std::array<trical_wide_t, 9> k_bdy = kWideIsFloat
             ? std::array<trical_wide_t, 9>{{
-                  static_cast<trical_wide_t>(1.8266826588010054e19f),
-                  static_cast<trical_wide_t>(-2.5700977096880292e18f), 0,
-                  static_cast<trical_wide_t>(2.5700977096880292e18f),
-                  static_cast<trical_wide_t>(1.8266826588010054e19f), 0,
+                  static_cast<trical_wide_t>(1.6922007319007461e19f),
+                  static_cast<trical_wide_t>(-7.3435677931717263e18f), 0,
+                  static_cast<trical_wide_t>(7.3435688926833541e18f),
+                  static_cast<trical_wide_t>(1.6922008418519089e19f), 0,
                   0, 0, 0
               }}
             : std::array<trical_wide_t, 9>{{
-                  static_cast<trical_wide_t>(1.265735015474439e154),
-                  static_cast<trical_wide_t>(-4.422759381474844e153), 0,
-                  static_cast<trical_wide_t>(4.422759381474844e153),
-                  static_cast<trical_wide_t>(1.265735015474439e154), 0,
+                  static_cast<trical_wide_t>(1.2285597831887671e154),
+                  static_cast<trical_wide_t>(-5.3696740496373251e153), 0,
+                  static_cast<trical_wide_t>(5.3696740496373266e153),
+                  static_cast<trical_wide_t>(1.2285597831887672e154), 0,
                   0, 0, 0
               }};
         trical_wide_t q[9];

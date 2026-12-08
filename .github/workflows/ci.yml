@@ -18,7 +18,7 @@ jobs:
     uses: sfwa/qa/.github/workflows/embedded-qa.yml@v0.2.0
     with:
       manifest: .sfwa-qa.toml
-      coverage_configs: '["default", "wide-float"]'
+      coverage_configs: '["default", "wide-float", "no-libm", "no-libm-float"]'
 
   sanitizers:
     name: Assertions, address and undefined behaviour sanitizers

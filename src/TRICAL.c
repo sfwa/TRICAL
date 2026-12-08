@@ -23,7 +23,6 @@ SOFTWARE.
 #include <assert.h>
 #include <float.h>
 #include <limits.h>
-#include <math.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -193,7 +192,7 @@ const float measurement[3], const float reference_field[3], int in_cell) {
                             reference_field[2] * reference_field[2];
 
         if (norm2 > 0.0f && _isfinite_f(norm2)) {
-            const float inverse = 1.0f / sqrtf(norm2);
+            const float inverse = 1.0f / trical_sqrtf(norm2);
             trical_wide_t *cross = instance->priv.cross;
             unsigned int j;
 
@@ -469,12 +468,12 @@ const float measurement[3], const float reference_field[3]) {
         float calibrated[3], norm;
 
         TRICAL_measurement_calibrate(instance, measurement, calibrated);
-        norm = sqrtf(calibrated[0] * calibrated[0] +
-                     calibrated[1] * calibrated[1] +
-                     calibrated[2] * calibrated[2]);
+        norm = trical_sqrtf((calibrated[0] * calibrated[0]) +
+                            (calibrated[1] * calibrated[1]) +
+                            (calibrated[2] * calibrated[2]));
 
         if (!_isfinite_f(norm) ||
-                !(fabsf(norm - instance->field_norm) < limit)) {
+                !(trical_absf(norm - instance->field_norm) < limit)) {
             /*
             A few of these are ignored. But if they keep coming, from more
             than one place, it is the estimate that is wrong (the sensor

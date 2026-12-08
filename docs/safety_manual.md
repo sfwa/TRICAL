@@ -70,7 +70,11 @@ outputs, source-to-object-code verification (DAL A), and formal SQA/SOI records.
   by defensive checks (`!(d > 0)`, `!(norm > 0)`). `-fno-math-errno` is permitted and
   recommended so `sqrt`/`sqrtf` lower directly to hardware instructions.
 - **External C Library Dependencies:** Only `memcpy`, `memset`, and `memcmp` from
-  `<string.h>`, plus hardware `sqrt`/`sqrtf`/`fabsf` from `<math.h>`.
+  `<string.h>`, plus `sqrt`/`sqrtf` from `<math.h>` by default (which lower to hardware
+  `vsqrt.f64`/`vsqrt.f32` under `-fno-math-errno` on FPU targets). Building with
+  `-DTRICAL_NO_LIBM=ON` (`-DTRICAL_NO_LIBM=1`) removes `<math.h>` and `-lm` completely,
+  using portable IEEE-754 Newton-Raphson `_trical_sqrtf`/`_trical_sqrtd` helpers in
+  `src/fit.c`.
 
 ## Execution, Concurrency & Timing Assumptions
 
@@ -103,16 +107,17 @@ outputs, source-to-object-code verification (DAL A), and formal SQA/SOI records.
 - **Zero Mutable Static RAM:** `.data = 0` bytes, `.bss = 0` bytes, `.noinit = 0` bytes;
   all estimator state resides in caller-allocated `TRICAL_instance_t`.
 - **Static Instance Footprint:** Compile-time static assertion enforces
-  `sizeof(TRICAL_instance_t) <= 2048` bytes (with `TRICAL_WIDE_TYPE=double`,
-  `sizeof(TRICAL_instance_t)` is ~760 bytes; with `float`, ~492 bytes).
+  `sizeof(TRICAL_instance_t) <= 2048` bytes (exact size is `840` bytes with
+  `TRICAL_WIDE_TYPE=double`, `568` bytes with `TRICAL_WIDE_TYPE=float`).
 - **Stack Usage Guarantees (`cortex-m7`, `-O2 -DNDEBUG -fno-math-errno`):**
   - Zero dynamic stack allocation (`forbid_dynamic_stack = true`, no VLAs or `alloca`).
   - Zero recursion (`forbid_recursion = true`).
   - External libc calls (`memcpy`, `memset`, `memcmp`) are bounded leaf routines verified
     via `arm-none-eabi-objdump` disassembly of `thumb/v7e-m+dp/hard/libc.a` (`0 B`,
     `12 B`, `8 B` respectively; conservative `16 B` upper bound applied to each).
-  - Measured baseline (`libTRICALstatic.a`, `TRICAL_WIDE_TYPE=double`, Arm GNU 14.3.1):
-    - Flash: `29,173 B` (`.text = 28,660 B`, `.rodata = 513 B`, `.data = 0 B`; budget `36,864 B`)
+  - Measured CI baseline (`libTRICALstatic.a`, `TRICAL_WIDE_TYPE=double`, Arm GNU 14.3.1,
+    CMake Release `-O3` + target flags):
+    - Flash: `29,181 B` (budget `36,864 B`; `-Os` is `13,932 B`, `-O2` is `16,301 B`)
     - Static RAM: `0 B` (`.data = 0 B`, `.bss = 0 B`, `.noinit = 0 B`; budget `0 B`)
     - Maximum single-function stack frame: `2,728 B` (`_trical_variance`; budget `3,584 B`)
     - Worst-case static call-path stack depth: `3,296 B` (exact upper bound, `0`
@@ -183,8 +188,9 @@ outputs, source-to-object-code verification (DAL A), and formal SQA/SOI records.
     directives); integrators requiring full DO-178C Table A-5.4 credit must run a
     qualified MISRA C:2012 analyzer.
 - **Deactivated Code:** All compile-time configuration switches (`TRICAL_WIDE_TYPE`,
-  `TRICAL_WIDE_IS_FLOAT`, `TRICAL_COUNT_MAX`, `TRICAL_*` tuning macros, CMake options)
-  are documented in `docs/deactivated_code.toml` and verified by `sfwa-qa do332`.
+  `TRICAL_WIDE_IS_FLOAT`, `TRICAL_NO_LIBM`, `TRICAL_COUNT_MAX`, `TRICAL_*` tuning
+  macros, CMake options) are documented in `docs/deactivated_code.toml` and verified by
+  `sfwa-qa do332`.
 - **Open Problem Reports:** Snapshotted at QDP generation time in `OPR.json` / `OPR.md`
   for formal CCB disposition by the integrator.
 

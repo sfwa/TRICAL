@@ -3,14 +3,14 @@
   "project": "sfwa/TRICAL",
   "c_standard": "c2012",
   "cpp_standard": "none",
-  "total_undeviated": 525,
+  "total_undeviated": 523,
   "deviations_applied": {
     "DEV-TRICAL-001": 2
   },
   "findings": {
     "src/TRICAL.c": {
       "misra-c2012-10.4": 23,
-      "misra-c2012-12.1": 20,
+      "misra-c2012-12.1": 18,
       "misra-c2012-12.3": 5,
       "misra-c2012-14.4": 5,
       "misra-c2012-15.5": 9,
@@ -70,12 +70,10 @@
       },
       "misra-c2012-12.1": {
         "1ab6273076f5df54": 1,
-        "20e08a01bceca6dd": 1,
         "3a9412923c9ba4c3": 1,
         "41e668ccb98f193e": 1,
         "4ebbb68583379168": 1,
         "50eb407074e5b0ce": 1,
-        "692bd223d381cf46": 1,
         "700e38f3103b53a2": 1,
         "7b6dc81c7cbc9333": 1,
         "7dda1fa7f7eee2aa": 1,

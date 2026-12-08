@@ -22,7 +22,6 @@ SOFTWARE.
 
 #include <assert.h>
 #include <float.h>
-#include <math.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -248,6 +247,85 @@ static int _wide_isfloat(trical_wide_t x) {
            x >= -(trical_wide_t)FLT_MAX;
 #endif
 }
+
+#if TRICAL_NO_LIBM
+/*
+Portable IEEE-754 single-precision square root (no <math.h> / libm).
+Uses bit-level exponent halving followed by four Newton-Raphson iterations,
+scaling positive subnormals before iteration to preserve subnormal accuracy.
+*/
+/* @implements REQ-LA-002, CON-001, CON-004 */
+float _trical_sqrtf(float x) {
+    uint32_t bits;
+    float scale = 1.0f;
+    float g;
+
+    if (!(x > 0.0f)) {
+        if (x == 0.0f) {
+            return 0.0f;
+        }
+        bits = 0x7fc00000u;
+        memcpy(&g, &bits, sizeof(g));
+        return g;
+    }
+    memcpy(&bits, &x, sizeof(bits));
+    if (bits >= 0x7f800000u) {
+        return x;
+    }
+    if (bits < 0x00800000u) {
+        x *= 16777216.0f;
+        scale = 1.0f / 4096.0f;
+        memcpy(&bits, &x, sizeof(bits));
+    }
+    bits = (bits >> 1) + 0x1fc00000u;
+    memcpy(&g, &bits, sizeof(g));
+    g = 0.5f * (g + x / g);
+    g = 0.5f * (g + x / g);
+    g = 0.5f * (g + x / g);
+    g = 0.5f * (g + x / g);
+    return g * scale;
+}
+
+#if !TRICAL_WIDE_IS_FLOAT
+/*
+Portable IEEE-754 double-precision square root (no <math.h> / libm).
+Uses bit-level exponent halving followed by five Newton-Raphson iterations,
+scaling positive subnormals before iteration to preserve subnormal accuracy.
+*/
+/* @implements REQ-LA-002, CON-001, CON-004 */
+double _trical_sqrtd(double x) {
+    uint64_t bits;
+    double scale = 1.0;
+    double g;
+
+    if (!(x > 0.0)) {
+        if (x == 0.0) {
+            return 0.0;
+        }
+        bits = (uint64_t)0x7ff80000u << 32;
+        memcpy(&g, &bits, sizeof(g));
+        return g;
+    }
+    memcpy(&bits, &x, sizeof(bits));
+    if (bits >= ((uint64_t)0x7ff00000u << 32)) {
+        return x;
+    }
+    if (bits < ((uint64_t)0x00100000u << 32)) {
+        x *= 18014398509481984.0;
+        scale = 1.0 / 134217728.0;
+        memcpy(&bits, &x, sizeof(bits));
+    }
+    bits = (bits >> 1) + ((uint64_t)0x1ff80000u << 32);
+    memcpy(&g, &bits, sizeof(g));
+    g = 0.5 * (g + x / g);
+    g = 0.5 * (g + x / g);
+    g = 0.5 * (g + x / g);
+    g = 0.5 * (g + x / g);
+    g = 0.5 * (g + x / g);
+    return g * scale;
+}
+#endif
+#endif
 
 /* @implements REQ-FIT-002 */
 static trical_wide_t _dot10(const trical_wide_t a[10],

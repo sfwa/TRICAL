@@ -28,7 +28,18 @@ Small dense linear algebra kernels in the "wide" floating-point type, for
 the handful of fixed-size problems TRICAL solves. All matrices are row-major.
 */
 
+/*
+Build without <math.h> / libm when TRICAL_NO_LIBM is non-zero, using the
+portable IEEE-754 software square-root helpers in src/fit.c instead.
+*/
+/* @implements REQ-LA-002, CON-001, CON-004 */
+#ifndef TRICAL_NO_LIBM
+#define TRICAL_NO_LIBM 0
+#endif
+
+#if !TRICAL_NO_LIBM
 #include <math.h>
+#endif
 
 #include "TRICAL.h"
 
@@ -50,11 +61,37 @@ Compile-time indicator for single-precision wide sums (TRICAL_WIDE_TYPE=float).
 #define TRICAL_WIDE_IS_FLOAT   TRICAL_WIDE_CAT(TRICAL_WIDE_TAG_, TRICAL_WIDE_TYPE)
 #endif
 
+#if TRICAL_NO_LIBM
+/* Portable IEEE-754 square-root helpers implemented in src/fit.c. */
+/* @implements REQ-LA-002, CON-001, CON-004 */
+float _trical_sqrtf(float x);
+#if !TRICAL_WIDE_IS_FLOAT
+double _trical_sqrtd(double x);
+#endif
+#endif
+
+/* Single-precision square root and absolute value. */
+/* @implements REQ-LA-002, CON-001, CON-004 */
+static inline float trical_sqrtf(float x) {
+#if TRICAL_NO_LIBM
+    return _trical_sqrtf(x);
+#else
+    return sqrtf(x);
+#endif
+}
+
+/* @implements REQ-LA-002 */
+static inline float trical_absf(float x) {
+    return (x < 0.0f) ? -x : x;
+}
+
 /* Square root and absolute value in the wide type. */
 /* @implements REQ-LA-002, CON-001, CON-004 */
 static inline trical_wide_t trical_sqrt(trical_wide_t x) {
 #if TRICAL_WIDE_IS_FLOAT
-    return (trical_wide_t)sqrtf((float)x);
+    return (trical_wide_t)trical_sqrtf((float)x);
+#elif TRICAL_NO_LIBM
+    return (trical_wide_t)_trical_sqrtd((double)x);
 #else
     return (trical_wide_t)sqrt((double)x);
 #endif

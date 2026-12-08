@@ -7,6 +7,9 @@ set(TRICAL_WIDE_TYPE "double" CACHE STRING
 option(TRICAL_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(TRICAL_DISABLE_ASSERTS
     "Define NDEBUG on targets to match flight/release assertion behavior" OFF)
+option(TRICAL_NO_LIBM
+    "Build without <math.h> or libm dependency (uses built-in IEEE-754 sqrt)"
+    OFF)
 
 set(_trical_default_shared ON)
 set(_trical_default_tests ON)
@@ -55,7 +58,9 @@ function(trical_configure target)
     if(TRICAL_DISABLE_ASSERTS)
         target_compile_definitions(${target} PRIVATE NDEBUG)
     endif()
-    if(UNIX AND NOT CMAKE_SYSTEM_NAME STREQUAL "Generic")
+    if(TRICAL_NO_LIBM)
+        target_compile_definitions(${target} PRIVATE TRICAL_NO_LIBM=1)
+    elseif(UNIX AND NOT CMAKE_SYSTEM_NAME STREQUAL "Generic")
         target_link_libraries(${target} PUBLIC m)
     endif()
 endfunction()

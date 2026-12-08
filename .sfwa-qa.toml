@@ -41,6 +41,16 @@ name = "wide-float"
 description = "Unit test suite with single-precision wide sums (TRICAL_WIDE_TYPE=float, NDEBUG)"
 cmake_args = ["-DTRICAL_WIDE_TYPE=float"]
 
+[[coverage.configs]]
+name = "no-libm"
+description = "Unit test suite with double-precision wide sums and TRICAL_NO_LIBM=ON (NDEBUG)"
+cmake_args = ["-DTRICAL_WIDE_TYPE=double", "-DTRICAL_NO_LIBM=ON"]
+
+[[coverage.configs]]
+name = "no-libm-float"
+description = "Unit test suite with single-precision wide sums and TRICAL_NO_LIBM=ON (NDEBUG)"
+cmake_args = ["-DTRICAL_WIDE_TYPE=float", "-DTRICAL_NO_LIBM=ON"]
+
 [misra]
 mode = "ratchet"
 c_standard = "c2012"
@@ -85,6 +95,18 @@ name = "clang-release-double"
 compiler = "clang"
 build_type = "Release"
 cmake_args = ["-DTRICAL_WIDE_TYPE=double"]
+
+[[host_tests.matrix]]
+name = "gcc-release-no-libm"
+compiler = "gcc"
+build_type = "Release"
+cmake_args = ["-DTRICAL_WIDE_TYPE=double", "-DTRICAL_NO_LIBM=ON"]
+
+[[host_tests.matrix]]
+name = "clang-debug-no-libm-float"
+compiler = "clang"
+build_type = "Debug"
+cmake_args = ["-DTRICAL_WIDE_TYPE=float", "-DTRICAL_NO_LIBM=ON"]
 
 [embedded]
 enabled = true

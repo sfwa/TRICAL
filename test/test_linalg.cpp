@@ -238,3 +238,63 @@ TEST(LinAlg, Det3) {
     EXPECT_NEAR(0.0, trical_det3(a), kEps);
     EXPECT_NEAR(1.0, trical_det3(identity), kEps);
 }
+
+/* @verifies REQ-LA-001, REQ-LA-002, CON-004 [normal, robustness] */
+TEST(LinAlg, SqrtAndAbs) {
+    const float nan_f = std::numeric_limits<float>::quiet_NaN();
+    const float inf_f = std::numeric_limits<float>::infinity();
+    const float float_cases[] = {
+        1e-42f, 1e-38f, 1e-12f, 0.25f, 1.0f, 2.0f, 3.0f, 12345.678f,
+        3.4028234e38f
+    };
+
+    EXPECT_EQ(0.0f, trical_sqrtf(0.0f));
+    EXPECT_EQ(0.0f, trical_sqrtf(-0.0f));
+    EXPECT_TRUE(std::isnan(trical_sqrtf(-1.0f)));
+    EXPECT_TRUE(std::isnan(trical_sqrtf(nan_f)));
+    EXPECT_TRUE(std::isinf(trical_sqrtf(inf_f)) && trical_sqrtf(inf_f) > 0.0f);
+    for (float x : float_cases) {
+        const float expected = std::sqrt(x);
+        EXPECT_NEAR(expected, trical_sqrtf(x), expected * 1e-6f);
+    }
+
+    EXPECT_EQ(0.0f, trical_absf(0.0f));
+    EXPECT_EQ(3.5f, trical_absf(3.5f));
+    EXPECT_EQ(3.5f, trical_absf(-3.5f));
+
+    const trical_wide_t nan_w =
+        std::numeric_limits<trical_wide_t>::quiet_NaN();
+    const trical_wide_t inf_w =
+        std::numeric_limits<trical_wide_t>::infinity();
+    const double wide_cases[] = {
+        (sizeof(trical_wide_t) == sizeof(float)) ? 1e-42 : 1e-310,
+        (sizeof(trical_wide_t) == sizeof(float)) ? 1e-38 : 1e-307,
+        0.25, 1.0, 2.0, 3.0, 12345.678901234,
+        (sizeof(trical_wide_t) == sizeof(float)) ? 3.4028234e38 : 1.7976931348623157e308
+    };
+    const double rel_tol =
+        (sizeof(trical_wide_t) == sizeof(float)) ? 1e-6 : 1e-14;
+
+    EXPECT_EQ(static_cast<trical_wide_t>(0),
+              trical_sqrt(static_cast<trical_wide_t>(0)));
+    EXPECT_EQ(static_cast<trical_wide_t>(0),
+              trical_sqrt(static_cast<trical_wide_t>(-0.0)));
+    EXPECT_TRUE(std::isnan(static_cast<double>(
+        trical_sqrt(static_cast<trical_wide_t>(-1)))));
+    EXPECT_TRUE(std::isnan(static_cast<double>(trical_sqrt(nan_w))));
+    EXPECT_TRUE(std::isinf(static_cast<double>(trical_sqrt(inf_w))) &&
+                trical_sqrt(inf_w) > 0);
+    for (double x : wide_cases) {
+        const trical_wide_t w = static_cast<trical_wide_t>(x);
+        const double expected = std::sqrt(static_cast<double>(w));
+        const double actual = static_cast<double>(trical_sqrt(w));
+        EXPECT_NEAR(expected, actual, expected * rel_tol);
+    }
+
+    EXPECT_EQ(static_cast<trical_wide_t>(0),
+              trical_abs(static_cast<trical_wide_t>(0)));
+    EXPECT_EQ(static_cast<trical_wide_t>(2.5),
+              trical_abs(static_cast<trical_wide_t>(2.5)));
+    EXPECT_EQ(static_cast<trical_wide_t>(2.5),
+              trical_abs(static_cast<trical_wide_t>(-2.5)));
+}
