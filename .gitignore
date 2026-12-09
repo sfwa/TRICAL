@@ -37,4 +37,17 @@ __pycache__/
 *.egg-info/
 dist/
 
+# LaTeX paper build artefacts
+!paper/Makefile
+paper/*.aux
+paper/*.blg
+paper/*.fdb_latexmk
+paper/*.fls
+paper/*.log
+paper/*.out
+paper/*.pdf
+paper/*.synctex.gz
+paper/*.tar.gz
+paper/*.toc
+
 .DS_Store

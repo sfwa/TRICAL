@@ -1,0 +1,1481 @@
+\pdfoutput=1
+\documentclass[10pt,letterpaper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[sc]{mathpazo}
+\linespread{1.05}
+\usepackage[scaled=0.92]{helvet}
+\usepackage{courier}
+\usepackage[margin=0.95in]{geometry}
+\usepackage{microtype}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools,bm}
+\usepackage{booktabs,multirow,array,tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{caption,subcaption}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[numbers,sort&compress]{natbib}
+
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{fillbetween,groupplots}
+
+\PassOptionsToPackage{hyphens}{url}
+\usepackage[colorlinks=true,linkcolor=tricalblue,citecolor=tricalteal,urlcolor=tricalblue]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\makeatletter
+\providecommand{\theHALG@line}{}
+\renewcommand{\theHALG@line}{\thealgorithm.\arabic{ALG@line}}
+\makeatother
+
+% Allow large algorithm and figure floats to stay near their referencing sections
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.75}
+
+% Academic muted colour palette (colour-blind friendly)
+\definecolor{tricalblue}{HTML}{1B4F72}
+\definecolor{tricalteal}{HTML}{148F77}
+\definecolor{tricalamber}{HTML}{B9770E}
+\definecolor{tricalred}{HTML}{A93226}
+\definecolor{tricalpurple}{HTML}{6C3483}
+\definecolor{tricalslate}{HTML}{4A5568}
+\definecolor{tricalgray}{HTML}{7F8C8D}
+\definecolor{tricalbg}{HTML}{F4F6F9}
+\definecolor{tricaltint}{HTML}{EBF5FB}
+\definecolor{tricalwarm}{HTML}{FEF5E7}
+\definecolor{tricalmint}{HTML}{E8F8F5}
+
+% Mathematical shorthand
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\SO}{\mathrm{SO}(3)}
+\newcommand{\SPD}{\mathbb{S}_{++}^3}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\clip}{\operatorname{clip}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\norm}[1]{\lVert #1 \rVert_2}
+\newcommand{\fnorm}[1]{\lVert #1 \rVert_F}
+\newcommand{\abs}[1]{\lvert #1 \rvert}
+\newcommand{\vect}[1]{\bm{#1}}
+\newcommand{\mat}[1]{\mathbf{#1}}
+\newcommand{\code}[1]{\textup{\texttt{#1}}}
+
+% Clean equation & float spacing
+\captionsetup{font=small,labelfont=bf}
+\captionsetup[sub]{font=footnotesize,labelfont=bf}
+\setlength{\parskip}{0.35em}
+
+\title{\textbf{TRICAL: Real-Time, Constant-Memory, Bias-Corrected Ellipsoid Calibration and Reference Alignment for Tri-Axial Field Sensors}}
+
+\author{Ben Dyer\thanks{Source code, verification artefacts, and reproducible test suites are publicly available under the MIT licence at \url{https://github.com/sfwa/TRICAL}.}}
+
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Strapdown tri-axial field sensors such as MEMS magnetometers and accelerometers suffer from hard-iron offsets, soft-iron cross-axis coupling, axis scale-factor errors, and sensor-to-body mounting misalignments. Existing calibration methods force an undesirable trade-off on embedded platforms: offline batch ellipsoid fitters require $O(N)$ storage and dynamic heap allocation while breaking down under high noise, partial spherical coverage, or isolated magnetic glitches; recursive state-space filters suffer from order dependence and linearisation drift; and spatial-mesh online calibrators reserve multi-kilobyte sample buffers while discarding measurements and omitting frame-alignment rotation. We present \textsc{TRICAL} (v2), a real-time, constant-memory, zero-allocation ISO~C99 calibration and alignment algorithm that resolves these trade-offs. Rather than retaining raw samples or linearising sequentially around an evolving state, \textsc{TRICAL} maintains 35 order-independent fourth-order monomial sums (plus 12 optional directional cross-moments) in dynamically recentred dimensionless coordinates, fitting the sensor ellipsoid via Kanatani's hyper-accurate Taubin renormalisation. Ill-posed operating regimes are stabilised by a rank-structured three-term geometric prior combining a scale-invariant shape penalty, a recentred linearised size penalty, a Cauchy-redescending bias prior for large hard-iron offsets, and a misfit-gated consistency hold that suppresses noise-induced drift during prolonged single-axis motion. A self-consistent noise estimator guarded by a first-order prior-pull test, a four-cell spatial cache with single-sample lookahead glitch rejection and multi-location regime-change recovery, a closed-form Wahba polar-rotation solver, and first-order covariance propagation complete the pipeline within a strictly bounded worst-case factorisation budget. Across seven synthetic operating regimes spanning clean tumbles, $5\%$ sensor noise, $3.9\times$ hard-iron offsets, post-calibration yaw-only motion, $45^\circ$ cold-start spherical caps, $2\%$ transient magnetic glitches, and $15^\circ$ mounting misalignment, \textsc{TRICAL} matches or outperforms five open-source C/C++ baselines while requiring only $840\,\text{B}$ ($568\,\text{B}$ in single-precision mode) of persistent RAM, zero heap allocations, zero mutable static RAM, and an optional \code{libm}-free build. On an Arm Cortex-M4F microcontroller at $168\,\text{MHz}$, a full single-precision refit executes in $0.212\,\text{ms}$ ($35{,}617$ cycles) and per-sample calibration takes $74$ cycles ($0.44\,\mu\text{s}$), with $100\%$ statement, branch, and MC/DC coverage verified under a DO-178C DAL~A pre-qualification workflow.
+\end{abstract}
+
+\noindent\textbf{Keywords:} Magnetometer calibration; accelerometer calibration; ellipsoid fitting; hard-iron and soft-iron compensation; hyper-accurate least squares; attitude-independent calibration; Wahba's problem; embedded real-time systems.
+
+%==============================================================================
+\section{Introduction}
+\label{sec:intro}
+%==============================================================================
+
+Three-axis vector field sensors—principally strapdown micro-electromechanical system (MEMS) magnetometers and tri-axial accelerometers—are foundational to attitude and heading reference systems (AHRS), inertial navigation units, unmanned aerial vehicles, mobile robotics, wearable motion-tracking systems, and small spacecraft \cite{vasconcelos2011geometric,kok2016magnetometer,laidig2023vqf}. In inertial-magnetic sensor fusion algorithms such as VQF \cite{laidig2023vqf}, heading accuracy depends directly on the fidelity of the measured geomagnetic vector expressed in the sensor's body frame. In practice, raw tri-axial readings are distorted by permanent local magnetic sources and sensor zero-g offsets (\emph{hard-iron} bias), permeable ferromagnetic structures and axis sensitivity mismatches (\emph{soft-iron} scaling and non-orthogonality), and rigid mechanical mounting misalignment relative to the platform body frame \cite{merayo2000scalar,gebre2006calibration,foster2008extension,renaudin2010complete}. Uncompensated errors routinely exceed tens of degrees in heading or tens of percent in field magnitude, degrading downstream attitude estimation even when transient environmental disturbances are rejected \cite{laidig2023vqf}.
+
+When a tri-axial field sensor rotates within a locally homogeneous field of known magnitude $B$ (such as the Earth's geomagnetic field or local gravity under quasi-static conditions), noise-free measurements trace an arbitrary ellipsoid in $\R^3$ \cite{merayo2000scalar,alonso2002complete,vasconcelos2011geometric}. Recovering the affine calibration map from these measurements is an attitude-independent geometric estimation problem that has been studied across aerospace, computer vision, and robotics for over three decades \cite{taubin1991estimation,fitzgibbon1999direct,alonso2002twostep,markovsky2004consistent,li2004least,crassidis2005realtime,gebre2006calibration,vasconcelos2011geometric,tedaldi2014robust,kok2016magnetometer}. Despite this mature theoretical foundation, deploying accurate, continuous, autonomous calibration on resource-constrained embedded microcontrollers—particularly safety-critical flight-control processors lacking dynamic memory allocation or double-precision floating-point units—exposes severe failure modes across all four dominant families of existing calibration algorithms:
+
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+    \item \emph{Offline constrained algebraic ellipsoid fitters} (e.g., Fitzgibbon et al.~\cite{fitzgibbon1999direct}, Li and Griffiths~\cite{li2004least}, Merayo et al.~\cite{merayo2000scalar}, Renaudin et al.~\cite{renaudin2010complete}, implemented in Magneto~1.4 \cite{magneto14} and \code{michal34512} \cite{michal34512_magcal}): These solve a closed-form generalised eigenproblem over an $N \times 10$ design matrix. They require $O(N)$ sample storage and dynamic heap allocation ($40\text{--}210\,\text{KB}$ for $N=500\text{--}2000$), suffer from statistical shrinkage bias under elevated measurement noise \cite{markovsky2004consistent,kanatani2013overviews}, collapse catastrophically when observations cover only a partial spherical cap, and are severely corrupted by even a small fraction of magnetic outliers because algebraic residuals weight outliers to the fourth power.
+    \item \emph{Nonlinear iterative maximum-likelihood and session-based optimisers} (e.g., TWOSTEP \cite{alonso2002twostep,alonso2002complete}, two-step/ML geometric calibration \cite{gebre2006calibration,foster2008extension,vasconcelos2011geometric}, and ArduPilot's two-phase Levenberg--Marquardt \code{CompassCalibrator} \cite{ardupilot_compasscal}): Iterative Gauss--Newton or Levenberg--Marquardt solvers achieve high accuracy on well-conditioned datasets, but operate on finite sample buffers ($O(N)$ passes per iteration), require user-initiated calibration sessions or external convergence orchestration, and can stall or reject sessions under limited coverage or transient glitches.
+    \item \emph{Recursive nonlinear state-space filters} (e.g., Crassidis et al.~\cite{crassidis2005realtime} EKF/UKF, Wan and van der Merwe~\cite{wan2000ukf}, and the legacy \textsc{TRICAL}~v1 UKF): Recursive filters execute in $O(1)$ memory per sample, but are inherently order-dependent because each measurement is linearised about the current (potentially poor) state estimate. Under large hard-iron offsets ($\norm{\vect{b}} \gg B$), linearisation errors can cause filter divergence; under prolonged single-axis rotation (such as level flight or ground-vehicle yawing), unobserved modes drift unless artificially frozen by heuristics.
+    \item \emph{Spatial-mesh buffered online calibrators} (e.g., NXP Sensor Fusion v7.2 / AN4246 \cite{ozyagcilar2015an4246,nxp_sensor_fusion}): By quantising incoming vectors into a fixed spherical grid ($14 \times 28 = 392$ bins) and periodically fitting 4-, 7-, or 10-parameter algebraic models over occupied bins, grid buffers bound RAM and suppress stationary-sensor over-weighting. However, the buffer and scratch matrices permanently consume $\approx 5\,\text{KB}$ of RAM, discrete binning discards valid measurements (degrading statistical efficiency), grid-level noise bias persists under high $\sigma$, a handful of transient spikes can corrupt multiple bins, and magnitude-only fitting cannot resolve rigid sensor-to-body mounting misalignment.
+\end{enumerate}
+
+This paper presents \textsc{TRICAL} (v2), a complete redesign of the open-source \textsc{TRICAL} calibration library \cite{trical_repo} that unifies statistically consistent geometric estimation \cite{taubin1991estimation,markovsky2004consistent,kanatani2011hyper,kanatani2013overviews} with embedded real-time systems engineering. Specifically, \textsc{TRICAL} introduces and integrates seven tightly coupled mechanisms:
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+    \item \textbf{Order-independent $O(1)$ sufficient statistics with exact binomial recentring (\Cref{sec:moments}):} All information needed for both ellipsoid fitting and noise-bias removal is compressed into exactly 35 running sums of degree-$\le 4$ monomials in dynamically recentred dimensionless coordinates (plus 12 optional cross-moments for reference alignment). Exact binomial coordinate translation prevents numerical conditioning loss under multi-field-norm hard-iron offsets without discarding past measurements, and automatic power-of-two sum halving sustains unbounded streaming in single-precision mode.
+    \item \textbf{Hyper-accurate Taubin/Kanatani bias-corrected renormalisation (\Cref{sec:hyper}):} Extending Taubin's gradient-weighted normalisation \cite{taubin1991estimation} with Kanatani's second-order hyper-accurate bias correction \cite{kanatani2011hyper,kanatani2013overviews} eliminates leading-order $O(\sigma^2)$ noise shrinkage in closed matrix form, solved via Rayleigh-quotient renormalisation, shifted $10 \times 10$ Cholesky factorisation, and inverse iteration.
+    \item \textbf{Rank-structured three-term geometric prior with consistency hold (\Cref{sec:prior}):} A positive semi-definite prior $\mat{Q}$ decomposes regularisation into orthogonal shape (rank~5), recentred linearised size (rank~1), and Cauchy-redescending bias (rank~3) penalties, weighted by an $O(\sqrt{W}/W)$ law augmented by a misfit-gated consistency hold $h \in [0,1]$. This simultaneously permits rapid convergence under $3.9\times$ hard-iron offsets, regularises $45^\circ$ cold-start spherical caps, and prevents drift during prolonged single-axis motion after reboot—all within a hard budget of 24 Cholesky factorisations per refit.
+    \item \textbf{Self-consistent noise estimation with first-order prior-pull verification (\Cref{sec:noise}):} Sensor noise $\hat{\sigma}$ is estimated online from the degrees-of-freedom-adjusted Taubin geometric residual; upward revisions are permitted only after verifying via a single linear solve that weakening the prior by $10\times$ does not materially reduce residual misfit, eliminating prior-noise positive feedback loops.
+    \item \textbf{Spatial cell gating, single-sample lookahead, and regime-change recovery (\Cref{sec:gating}):} A four-cell least-recently-used (LRU) cache prevents stationary-sensor over-weighting and bounds idle update cost to $<300$ Cortex-M4F cycles; a range gate, a calibrated-norm fit gate, and a one-sample lookahead buffer reject isolated magnetic glitches; and multi-location rejection counters automatically override stale fits or restart estimation if the magnetic environment permanently changes.
+    \item \textbf{Closed-form Wahba reference alignment and calibrated variance propagation (\Cref{sec:wahba}):} Optional noisy reference direction vectors (e.g., from an AHRS gravity/heading model) determine the proper alignment rotation $\mat{R} \in \SO$ via an order-independent polar factorisation that remains exact even for coplanar reference vectors, while central-difference propagation of the quadric covariance yields calibrated parameter variances within $2\text{--}7\%$ of Monte Carlo ground truth.
+    \item \textbf{Zero-allocation, optionally \code{libm}-free ISO~C99 implementation with DAL~A pre-qualification evidence (\Cref{sec:impl}):} The entire estimator fits in $840\,\text{B}$ (\code{double}) or $568\,\text{B}$ (\code{float}) of caller-owned state with zero heap, zero static RAM, an optional portable IEEE-754 Newton--Raphson square root removing \code{<math.h>}/\code{-lm} entirely, strict MISRA~C:2012 compliance, and $100\%$ statement, branch, and MC/DC structural coverage.
+\end{itemize}
+
+The remainder of this paper is structured as follows. \Cref{sec:problem} formalises the sensor measurement model, polar-decomposition observability, and normalised implicit quadric representation. \Cref{sec:algo} presents the full mathematical derivation and formal pseudocode of \textsc{TRICAL}. \Cref{sec:impl} details the embedded ISO~C99 implementation, \code{libm}-free arithmetic, and DO-178C pre-qualification verification. \Cref{sec:eval} reports comprehensive empirical evaluations against five open-source C/C++ libraries across seven operating regimes, component ablation sweeps, uncertainty calibration checks, and cycle-accurate Arm Cortex-M4F/M7 resource and timing benchmarks. \Cref{sec:discussion} discusses practical limitations and deployment trade-offs, and \Cref{sec:conclusion} concludes. Complete monomial maps, sparse Taubin terms, closed-form ellipsoid extraction, and tuning constants are provided in \Cref{app:tables}.
+
+%==============================================================================
+\section{Problem Formulation and Observability}
+\label{sec:problem}
+%==============================================================================
+
+\subsection{Sensor Measurement Model and Coordinate Frames}
+
+Let $\mathcal{W}$ denote a local inertial or Earth-fixed world frame in which a constant ambient vector field $\vect{h}^{\mathcal{W}} \in \R^3$ has known strictly positive magnitude $B = \norm{\vect{h}^{\mathcal{W}}} > 0$ (e.g., local geomagnetic field intensity $B \approx 25\text{--}65\,\mu\text{T}$ or gravitational acceleration $B \approx 9.81\,\text{m/s}^2$). At sample index $k$, let $\mat{R}_{\mathcal{B}\mathcal{W},k} \in \SO$ denote the platform attitude mapping world vectors into the desired calibrated body frame $\mathcal{B}$, so that the true field in body coordinates is $\vect{h}_k = \mat{R}_{\mathcal{B}\mathcal{W},k}\vect{h}^{\mathcal{W}}$ with constant Euclidean norm
+\begin{equation}
+    \norm{\vect{h}_k} = B \qquad \forall k.
+    \label{eq:field_norm}
+\end{equation}
+
+In the raw sensor frame $\mathcal{S}$, a strapdown tri-axial field sensor measures a linearly distorted, biased, and noisy version of $\vect{h}_k$ \cite{merayo2000scalar,vasconcelos2011geometric,kok2016magnetometer}:
+\begin{equation}
+    \vect{m}_k = (\mat{I}_3 + \mat{D})^{-1}\vect{h}_k + \vect{b} + \vect{\varepsilon}_k, \qquad \vect{\varepsilon}_k \sim \mathcal{N}(\vect{0}, \sigma^2 \mat{I}_3),
+    \label{eq:forward_model}
+\end{equation}
+where $\vect{b} \in \R^3$ is the additive hard-iron (or zero-g) bias in raw sensor units, $\mat{I}_3 + \mat{D} \in \mathrm{GL}_+(3)$ is an invertible $3 \times 3$ calibration matrix with positive determinant representing the combined inverse of soft-iron distortion, axis scale factors, axis non-orthogonality, and rigid sensor-to-body mounting misalignment, and $\vect{\varepsilon}_k$ is zero-mean isotropic measurement noise with per-axis standard deviation $\sigma > 0$. Writing the scale perturbation as $\mat{D} = (\mat{I}_3 + \mat{D}) - \mat{I}_3$ yields a 12-parameter calibration state $\vect{s} = (\vect{b}^\top, \mathrm{vec}(\mat{D})^\top)^\top \in \R^{12}$ whose identity calibration is identically zero ($\vect{s} = \vect{0}$). Given an estimate $(\hat{\vect{b}}, \hat{\mat{D}})$, any raw measurement $\vect{m}_k$ is calibrated in real time via the affine map
+\begin{equation}
+    \hat{\vect{h}}_k = (\mat{I}_3 + \hat{\mat{D}})(\vect{m}_k - \hat{\vect{b}}).
+    \label{eq:calibrate_map}
+\end{equation}
+
+\subsection{Polar Decomposition and Rotational Non-Observability}
+\label{sec:observability}
+
+Any non-singular matrix $\mat{I}_3 + \mat{D} \in \mathrm{GL}_+(3)$ admits a unique left polar decomposition \cite{higham1986computing,vasconcelos2011geometric}:
+\begin{equation}
+    \mat{I}_3 + \mat{D} = \mat{R}\,\mat{A}, \qquad \mat{R} \in \SO, \qquad \mat{A} = \mat{A}^\top \in \SPD,
+    \label{eq:polar_decomp}
+\end{equation}
+where $\mat{A} = \big((\mat{I}_3 + \mat{D})^\top(\mat{I}_3 + \mat{D})\big)^{1/2}$ is symmetric positive definite (6 degrees of freedom: three principal axis gains and three axis non-orthogonality / soft-iron shear directions) and $\mat{R} = (\mat{I}_3 + \mat{D})\mat{A}^{-1} \in \SO$ is a proper rigid rotation (3 degrees of freedom: sensor-to-body mounting alignment).
+
+Substituting \eqref{eq:polar_decomp} into the constant-magnitude constraint \eqref{eq:field_norm} for a noise-free measurement $\bar{\vect{m}}_k$ gives
+\begin{equation}
+    B^2 = \norm{\mat{R}\mat{A}(\bar{\vect{m}}_k - \vect{b})}^2 = \norm{\mat{A}(\bar{\vect{m}}_k - \vect{b})}^2 = (\bar{\vect{m}}_k - \vect{b})^\top \mat{A}^2 (\bar{\vect{m}}_k - \vect{b}).
+    \label{eq:ellipsoid_locus}
+\end{equation}
+Equation~\eqref{eq:ellipsoid_locus} establishes two structural properties of attitude-independent field calibration \cite{alonso2002complete,vasconcelos2011geometric}:
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+    \item \emph{Ellipsoid observability (9~DOF):} The locus of noise-free measurements $\bar{\vect{m}}_k$ is an ellipsoid centred at $\vect{b}$ with symmetric positive-definite shape matrix $\mat{A}^2 / B^2$. Magnitude-only measurements uniquely determine $\vect{b}$ (3~DOF) and $\mat{A}$ (6~DOF) up to an overall scale fixed by $B$.
+    \item \emph{Rotational invariance (3~DOF):} Because $\mat{R}^\top \mat{R} = \mat{I}_3$, the rotation factor $\mat{R}$ cancels identically from \eqref{eq:ellipsoid_locus} and is strictly unobservable from raw measurements $\vect{m}_k$ alone. When no external directional reference is available, \textsc{TRICAL} preserves the initial rotation factor $\mat{R}_0$ (defaulting to $\mat{R}_0 = \mat{I}_3$, which makes $\mat{I}_3 + \mat{D} = \mat{A}$ symmetric positive definite). When noisy reference directions $\vect{f}_k \in \R^3$ (expressed in body frame $\mathcal{B}$, e.g., from an inertial attitude estimator or world magnetic model) accompany a subset of measurements, the aligned unit vectors satisfy $\vect{f}_k / \norm{\vect{f}_k} \approx \mat{R}\,\frac{\mat{A}(\vect{m}_k - \vect{b})}{B}$, decoupling the estimation of $\mat{R} \in \SO$ cleanly into Wahba's orthogonal Procrustes problem \cite{wahba1965least,markley1988attitude}.
+\end{enumerate}
+
+\subsection{Normalised Coordinates and Implicit Quadric Parametrisation}
+\label{sec:quadric}
+
+Raw sensor units vary over many orders of magnitude across hardware platforms (e.g., $\pm 0.5\,\text{G}$, $\pm 50\,\mu\text{T}$, $\pm 50{,}000\,\text{nT}$, or raw ADC counts) and may include hard-iron offsets $\norm{\vect{b}} \gg B$. Accumulating fourth-order moments directly in raw units rapidly destroys floating-point conditioning. \textsc{TRICAL} therefore transforms every measurement into dimensionless normalised coordinates
+\begin{equation}
+    \vect{x}_k = \frac{\vect{m}_k - \vect{o}}{s_0},
+    \label{eq:norm_coords}
+\end{equation}
+where $\vect{o} \in \R^3$ is a dynamically maintained coordinate origin (initialised at the starting bias estimate $\vect{b}_0$) and $s_0 > 0$ is a fixed characteristic radius derived from the initial calibration $(\vect{b}_0, \mat{D}_0)$ and field norm $B$:
+\begin{equation}
+    s_0 = \frac{B}{\bar{\sigma}(\mat{I}_3 + \mat{D}_0)}, \qquad \bar{\sigma}(\mat{I}_3 + \mat{D}_0) = \frac{1}{3}\sum_{i=1}^3 \sqrt{\mu_i\big((\mat{I}_3 + \mat{D}_0)^\top(\mat{I}_3 + \mat{D}_0)\big)},
+    \label{eq:scale_s0}
+\end{equation}
+with $\mu_1,\mu_2,\mu_3$ denoting the eigenvalues of $(\mat{I}_3 + \mat{D}_0)^\top(\mat{I}_3 + \mat{D}_0)$ (for an identity cold start $\mat{D}_0 = \mat{0}$, $\bar{\sigma} = 1$ and $s_0 = B$). In normalised coordinates, the true ellipsoid has radius of order unity, dimensionless noise standard deviation $\sigma_x = \sigma / s_0$, centre $\vect{c} = (\vect{b} - \vect{o}) / s_0$, and symmetric scale factor $\tilde{\mat{A}} = (s_0 / B)\,\mat{A}$ satisfying $\norm{\tilde{\mat{A}}(\bar{\vect{x}}_k - \vect{c})} = 1$.
+
+Expanding $\norm{\tilde{\mat{A}}(\vect{x} - \vect{c})}^2 - 1 = 0$ and scaling by an arbitrary positive factor $\rho > 0$ produces the homogeneous implicit quadric equation
+\begin{equation}
+    F(\vect{x}; \vect{\theta}) = \vect{x}^\top \mat{G}\vect{x} + 2\vect{q}^\top\vect{x} + q_0 = \vect{\xi}(\vect{x})^\top \vect{\theta} = 0,
+    \label{eq:quadric}
+\end{equation}
+where the $10$-dimensional monomial feature vector $\vect{\xi}(\vect{x})$ and unit-norm parameter vector $\vect{\theta} \in \mathbb{S}^9$ ($\norm{\vect{\theta}} = 1$) are defined as
+\begin{align}
+    \vect{\xi}(\vect{x}) &= \big(x^2,\; y^2,\; z^2,\; 2yz,\; 2xz,\; 2xy,\; 2x,\; 2y,\; 2z,\; 1\big)^\top \in \R^{10}, \label{eq:xi_def} \\
+    \vect{\theta} &= \big(G_{11},\; G_{22},\; G_{33},\; G_{23},\; G_{13},\; G_{12},\; q_1,\; q_2,\; q_3,\; q_0\big)^\top \in \R^{10}, \label{eq:theta_def}
+\end{align}
+with symmetric matrix $\mat{G} = \rho \tilde{\mat{A}}^2 \in \SPD$, linear term $\vect{q} = -\mat{G}\vect{c}$, and scalar offset $q_0 = \vect{c}^\top\mat{G}\vect{c} - \rho$. Conversely, given any $\vect{\theta} \in \mathbb{S}^9$ oriented so that $\tr(\mat{G}) > 0$, $\vect{\theta}$ defines a valid ellipsoid if and only if $\mat{G} \succ \mat{0}$ and $\rho = \vect{q}^\top\mat{G}^{-1}\vect{q} - q_0 > 0$, yielding the closed-form inverse map
+\begin{equation}
+    \vect{c} = -\mat{G}^{-1}\vect{q}, \qquad \tilde{\mat{A}} = (\mat{G} / \rho)^{1/2}, \qquad \vect{b} = \vect{o} + s_0\vect{c}, \qquad \mat{I}_3 + \mat{D} = \frac{B}{s_0}\,\mat{R}\tilde{\mat{A}}.
+    \label{eq:quadric_inv}
+\end{equation}
+
+%==============================================================================
+\section{The TRICAL Calibration Algorithm}
+\label{sec:algo}
+%==============================================================================
+
+\subsection{Architectural Overview}
+\label{sec:arch}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    scale=0.90, transform shape,
+    font=\footnotesize,
+    node distance=0.45cm and 0.48cm,
+    box/.style={draw=tricalblue!80, fill=tricaltint, rounded corners=2.5pt, minimum height=1.08cm, align=center, inner sep=4pt, line width=0.65pt},
+    hotbox/.style={draw=tricalteal!90, fill=tricalmint, rounded corners=2.5pt, minimum height=0.84cm, align=center, inner sep=4pt, line width=0.75pt},
+    fitbox/.style={draw=tricalamber!90, fill=tricalwarm, rounded corners=2.5pt, minimum height=1.10cm, align=center, inner sep=4pt, line width=0.65pt},
+    store/.style={draw=tricalpurple!85, fill=tricalpurple!8, rounded corners=2.5pt, minimum height=1.08cm, align=center, inner sep=4pt, line width=0.75pt},
+    lane/.style={draw=tricalgray!55, dashed, rounded corners=4pt, inner xsep=7pt, inner ysep=10pt, fill=tricalbg!55},
+    arr/.style={-{Stealth[length=2.1mm,width=1.4mm]}, line width=0.75pt, draw=tricalslate},
+    fbarr/.style={-{Stealth[length=2.1mm,width=1.4mm]}, line width=0.75pt, draw=tricalteal, dashed}
+]
+    % --- Top lane: Hot calibration path ---
+    \node[hotbox, minimum width=2.25cm] (raw_in) {\textbf{Raw sample}\\$\vect{m}_k \in \R^3$};
+    \node[hotbox, right=1.15cm of raw_in, minimum width=5.65cm] (cal_apply) {\textbf{Hot Path: \code{TRICAL\_measurement\_calibrate}}\\$\hat{\vect{h}}_k = (\mat{I}_3 + \hat{\mat{D}})(\vect{m}_k - \hat{\vect{b}})$ \; (single-precision, $O(1)$, $74$ cyc M4F)};
+    \node[hotbox, right=1.15cm of cal_apply, minimum width=2.35cm] (cal_out) {\textbf{Calibrated field}\\$\hat{\vect{h}}_k \in \R^3$};
+
+    % --- Middle lane: Online ingestion ---
+    \node[box, below=1.45cm of raw_in, minimum width=2.45cm] (gate_cell) {\textbf{Finiteness \&}\\ \textbf{4-Cell LRU Cache}\\$g=\max(0.1,8\hat{\sigma}_x)s_0$\\quota $q$, early exit};
+    \node[box, right=0.42cm of gate_cell, minimum width=3.05cm] (gate_out) {\textbf{Range \& Fit Gates}\\$\norm{\vect{x}-\bar{\vect{x}}} < r_{\text{gate}}$\\$\abs{\norm{\hat{\vect{h}}}-B} < f_{\text{gate}} B$\\override $>64$ / restart $\ge 256$};
+    \node[box, right=0.42cm of gate_out, minimum width=2.65cm] (lookahead) {\textbf{1-Sample Lookahead}\\delays off-cell jumps;\\drops isolated spikes\\returning to cell~$0$};
+    \node[store, right=0.42cm of lookahead, minimum width=3.65cm] (accum) {\textbf{$O(1)$ Sufficient Statistics}\\35 monomial sums $S_{a,b,c}$\\($\deg \le 4$, order-independent)\\+ 12 cross-moments $\mat{S}_{fx}, \vect{s}_f$};
+
+    % --- Bottom lane: Periodic bounded refitter ---
+    \node[fitbox, below=1.45cm of accum, minimum width=3.25cm] (recentre) {\textbf{Pre-Fit Conditioning}\\Sum halving ($W \ge 131{,}072$,\\{\tt float}) \& exact binomial\\origin shift ($\norm{\bar{\vect{x}}}>1.5$)};
+    \node[fitbox, left=0.48cm of recentre, minimum width=3.95cm] (solver) {\textbf{Hyper-Accurate Renorm.}\\$(\mat{M}-\lambda\mat{N}_H+w\mat{Q}+\delta\mat{I})\vect{\theta}$\\Cholesky + inverse iter., 3-term\\prior, hold $h$, budget $\le 24$};
+    \node[fitbox, left=0.48cm of solver, minimum width=2.65cm] (noise) {\textbf{Noise \& Pull Test}\\Taubin residual $\hat{\sigma}_x$;\\first-order prior-pull\\guard before raise};
+    \node[fitbox, left=0.48cm of noise, minimum width=2.48cm] (publish) {\textbf{Wahba \& Publish}\\$\mat{R}\in\SO$ from $\mat{K}$,\\finite check $\to$\\atomic \code{state[12]}};
+
+    % --- Background lanes ---
+    \begin{scope}[on background layer]
+        \node[lane, fit=(raw_in)(cal_apply)(cal_out)] (lane1) {};
+        \node[lane, fit=(gate_cell)(gate_out)(lookahead)(accum)] (lane2) {};
+        \node[lane, fit=(recentre)(solver)(noise)(publish)] (lane3) {};
+    \end{scope}
+
+    % Lane labels placed cleanly outside lane frames (zero overlap!)
+    \node[font=\scriptsize\bfseries, text=tricalteal, anchor=south east] at ($(lane1.north east)+(-2pt,1pt)$) {Per-sample apply};
+    \node[font=\scriptsize\bfseries, text=tricalblue, anchor=south west] at ($(lane2.north west)+(2pt,1pt)$) {\code{TRICAL\_estimate\_update} (streaming ingestion)};
+    \node[font=\scriptsize\bfseries, text=tricalamber, anchor=north east] at ($(lane3.south east)+(-2pt,-1pt)$) {\code{\_trical\_refit} (cell change, $W \ge 9$, $\text{pending} \ge \min(8, W/16)$)};
+
+    % Arrows top lane
+    \draw[arr] (raw_in) -- (cal_apply);
+    \draw[arr] (cal_apply) -- (cal_out);
+    % Fork to ingestion
+    \draw[arr] (raw_in.south) -- (gate_cell.north);
+    % Ingestion flow
+    \draw[arr] (gate_cell) -- (gate_out);
+    \draw[arr] (gate_out) -- (lookahead);
+    \draw[arr] (lookahead) -- (accum);
+    % Optional reference input
+    \node[font=\scriptsize, text=tricalpurple, anchor=south] (ref_lbl) at ($(accum.north)+(0,0.40)$) {optional $\vect{f}_k$};
+    \draw[arr, draw=tricalpurple] (ref_lbl.south) -- (accum.north);
+    % Accum to refit
+    \draw[arr] (accum.south) -- node[right, font=\scriptsize, text=tricalslate] {trigger} (recentre.north);
+    % Refit flow (right to left)
+    \draw[arr] (recentre) -- (solver);
+    \draw[arr] (solver) -- (noise);
+    \draw[arr] (noise) -- (publish);
+    % Feedback from publish to hot path & fit gate
+    \draw[fbarr] (publish.west) -- ++(-0.42,0) |- node[pos=0.25, left, font=\scriptsize, text=tricalteal, align=right] {published\\$(\hat{\vect{b}},\hat{\mat{D}})$} ($(cal_apply.south west)+(0.45,-0.25)$) -- ($(cal_apply.south west)+(0.45,0)$);
+    \draw[fbarr] (noise.north) -- node[right, font=\scriptsize, text=tricalteal] {$\hat{\sigma}_x, f_{\text{gate}}$} (gate_out.south -| noise.north);
+\end{tikzpicture}
+\caption{Decoupled streaming architecture of \textsc{TRICAL}~(v2). Real-time calibration (\code{TRICAL\_measurement\_calibrate}) is isolated to a $12$-parameter single-precision affine map. Measurement ingestion filters stationary redundancy and magnetic glitches before updating $35$ order-independent monomial sums (and $12$ optional reference cross-moments). Periodic refitting solves a noise-debiased, geometrically regularised $10 \times 10$ eigenproblem within a bounded Cholesky budget and atomically publishes finite estimates.}
+\label{fig:arch}
+\end{figure}
+
+\Cref{fig:arch} summarises \textsc{TRICAL}'s decoupled architecture. Unlike sequential Kalman filters that intertwine state linearisation with every incoming sample, \textsc{TRICAL} separates measurement ingestion from parameter estimation via a fixed-size table of order-independent sufficient statistics. Consequently: (i)~the calibration estimate never depends on the arrival order of measurements or on transient errors in intermediate estimates; (ii)~stationary sensors saturate their local cell quota and return in $<300$ cycles without skewing the spatial distribution; and (iii)~refits run in strictly bounded $O(1)$ time regardless of whether $W = 50$ or $W = 200{,}000$ samples have been accumulated.
+
+\subsection{Order-Independent Sufficient Statistics and Exact Binomial Recentring}
+\label{sec:moments}
+
+Evaluating the algebraic moment matrix $\mat{M} = \frac{1}{W}\sum_{k=1}^W \vect{\xi}(\vect{x}_k)\vect{\xi}(\vect{x}_k)^\top \in \R^{10 \times 10}$ together with the basis mean $\bar{\vect{\xi}} = \frac{1}{W}\sum_{k=1}^W \vect{\xi}(\vect{x}_k) \in \R^{10}$ requires only sums of trivariate monomials $x^a y^b z^c$ of total degree $a+b+c \le 4$. Because the number of non-negative integer triples $(a,b,c)$ with $a+b+c \le 4$ is
+\begin{equation}
+    \binom{4+3}{3} = 35,
+    \label{eq:num_moments}
+\end{equation}
+the entire $55$ distinct symmetric entries of $\mat{M}$ (and all $10$ entries of $\bar{\vect{\xi}}$) are uniquely represented by a $35$-element accumulator array $\vect{S} = \{S_{a,b,c}\}_{a+b+c \le 4}$, where $S_{0,0,0} = W$ is the accumulated sample weight:
+\begin{equation}
+    S_{a,b,c} = \sum_{k=1}^W x_k^a y_k^b z_k^c, \qquad M_{ij} = \frac{c_i c_j}{W}\, S_{\mathrm{idx}(i,j)}, \qquad \bar{\xi}_i = \frac{c_i}{W}\, S_{\mathrm{idx}(i,9)},
+    \label{eq:moment_lookup}
+\end{equation}
+with integer basis multipliers $\vect{c} = (1,1,1,2,2,2,2,2,2,1)^\top$ corresponding to \eqref{eq:xi_def} and index map $\mathrm{idx}(i,j) \in \{0,\dots,34\}$ tabulated in \Cref{app:tables}. Each accepted sample forms its degree-$\le 4$ products in single precision and widens them to \code{trical\_wide\_t} (\code{double} by default, or \code{float} when configured with \code{-DTRICAL\_WIDE\_TYPE=float}), costing only $34$ scalar multiply-adds.
+
+\paragraph{Exact binomial origin recentring.}
+If the true hard-iron bias $\vect{b}$ differs substantially from the initial origin $\vect{o}$ (e.g., $\norm{\vect{b} - \vect{o}} = 4B$), the normalised coordinates $\vect{x}_k$ have large mean $\norm{\bar{\vect{x}}} \gg 1$, causing fourth-order moments $x_k^4$ to grow as $\norm{\bar{\vect{x}}}^4$ and inducing catastrophic cancellation in $\mat{M}$. Whenever $\norm{\bar{\vect{x}}} > r_{\text{rec}}$ (default $r_{\text{rec}} = 1.5$), \textsc{TRICAL} translates the normalised coordinate origin towards the sample mean prior to fitting. Crucially, to ensure that subsequent samples $\vect{x}_k' = (\vect{m}_k - \vect{o}_{\text{new}})/s_0$ obey the exact same shift as historical sums, the new origin is first rounded to single precision and the actual shift $\vect{\delta}$ is recovered from the rounded difference:
+\begin{equation}
+    \vect{o}_{\text{new}} = \mathrm{fl}_{32}(\vect{o} + s_0\bar{\vect{x}}), \qquad \vect{\delta} = \frac{\vect{o}_{\text{new}} - \vect{o}}{s_0}.
+    \label{eq:exact_delta}
+\end{equation}
+Each monomial sum is then shifted exactly via trivariate binomial expansion:
+\begin{equation}
+    S'_{a,b,c} = \sum_{k=1}^W (x_k - \delta_x)^a (y_k - \delta_y)^b (z_k - \delta_z)^c = \sum_{p=0}^a \sum_{q=0}^b \sum_{r=0}^c \binom{a}{p}\binom{b}{q}\binom{c}{r} (-\delta_x)^{a-p}(-\delta_y)^{b-q}(-\delta_z)^{c-r} S_{p,q,r}.
+    \label{eq:binomial_shift}
+\end{equation}
+Simultaneously, the stored quadric vector $\vect{\theta}$, the prior ellipsoid quadric $\vect{\theta}_0$, and the reference cross-moment matrix $\mat{S}_{fx} = \sum \vect{f}_k \vect{x}_k^\top$ are shifted identically:
+\begin{equation}
+    \vect{q}' = \vect{q} + \mat{G}\vect{\delta}, \qquad q_0' = q_0 + 2\vect{q}^\top\vect{\delta} + \vect{\delta}^\top\mat{G}\vect{\delta}, \qquad \mat{S}'_{fx} = \mat{S}_{fx} - \vect{s}_f \vect{\delta}^\top,
+    \label{eq:quadric_shift}
+\end{equation}
+followed by Euclidean re-normalisation $\vect{\theta}' \leftarrow \vect{\theta}' / \norm{\vect{\theta}'}$. Because \eqref{eq:binomial_shift}--\eqref{eq:quadric_shift} is algebraically exact, origin recentring introduces no approximation bias while restoring $\norm{\bar{\vect{x}}'} \approx 0$ even under arbitrarily large hard-iron offsets.
+
+\paragraph{Single-precision sum halving.}
+When compiled with \code{TRICAL\_WIDE\_TYPE=float}, IEEE-754 binary32 provides $24$ significand bits ($\varepsilon_{\text{mach}} \approx 1.19 \times 10^{-7}$), so accumulating more than $W \approx 2^{17}$ samples degrades incremental updates as individual summands fall below the least significant bit of $S_{a,b,c}$. In single-precision mode, whenever $W \ge W_{\max} = 131{,}072$ ($2^{17}$), every entry of $\vect{S}$ is multiplied by $0.5$—an exact exponent decrement with zero mantissa rounding error in IEEE-754 arithmetic—preserving all ratios $\mat{M}$ and $\bar{\vect{\xi}}$ identically while bounding $W \in [65{,}536, 131{,}072]$ for indefinite runtime. In \code{double} mode ($53$ significand bits), sum halving is disabled ($W_{\max} = 0$).
+
+\subsection{Hyper-Accurate Taubin/Kanatani Ellipsoid Estimation and Renormalisation}
+\label{sec:hyper}
+
+Let $\vect{x}_k = \bar{\vect{x}}_k + \vect{\eta}_k$ where $\bar{\vect{x}}_k$ lies exactly on the true normalised ellipsoid ($F(\bar{\vect{x}}_k; \bar{\vect{\theta}}) = 0$) and $\vect{\eta}_k \sim \mathcal{N}(\vect{0}, \sigma_x^2 \mat{I}_3)$ is isotropic normalised noise. Expanding the basis vector $\vect{\xi}(\bar{\vect{x}}_k + \vect{\eta}_k)$ in a second-order Taylor series (which is exact for quadratic monomials) gives
+\begin{equation}
+    \vect{\xi}(\vect{x}_k) = \vect{\xi}(\bar{\vect{x}}_k) + \mat{J}(\bar{\vect{x}}_k)\vect{\eta}_k + \vect{\xi}_2(\vect{\eta}_k),
+    \label{eq:xi_taylor}
+\end{equation}
+where $\mat{J}(\vect{x}) = \partial \vect{\xi}/\partial \vect{x} \in \R^{10 \times 3}$ is the analytical Jacobian of $\vect{\xi}(\vect{x})$, and the purely quadratic noise vector is $\vect{\xi}_2(\vect{\eta}) = (\eta_x^2, \eta_y^2, \eta_z^2, 2\eta_y\eta_z, 2\eta_x\eta_z, 2\eta_x\eta_y, 0, 0, 0, 0)^\top$. Taking expectations under $\E[\vect{\eta}_k] = \vect{0}$ and $\E[\vect{\eta}_k\vect{\eta}_k^\top] = \sigma_x^2 \mat{I}_3$ reveals two distinct $O(\sigma_x^2)$ noise biases:
+\begin{align}
+    \E[\vect{\xi}(\vect{x}_k)] &= \vect{\xi}(\bar{\vect{x}}_k) + \sigma_x^2 \vect{e}, \qquad \vect{e} = (1,1,1,0,0,0,0,0,0,0)^\top, \label{eq:xi_bias} \\
+    \E[\mat{M}] &= \bar{\mat{M}} + \sigma_x^2 \underbrace{\Big(\bar{\mat{N}}_T + \bar{\vect{\xi}}_0\vect{e}^\top + \vect{e}\bar{\vect{\xi}}_0^\top\Big)}_{\bar{\mat{N}}_H} + O(\sigma_x^4),
+    \label{eq:M_expectation}
+\end{align}
+where $\bar{\mat{M}} = \frac{1}{W}\sum \vect{\xi}(\bar{\vect{x}}_k)\vect{\xi}(\bar{\vect{x}}_k)^\top$, $\bar{\vect{\xi}}_0 = \frac{1}{W}\sum \vect{\xi}(\bar{\vect{x}}_k)$, and $\bar{\mat{N}}_T = \frac{1}{W}\sum \mat{J}(\bar{\vect{x}}_k)\mat{J}(\bar{\vect{x}}_k)^\top$ is the Taubin gradient-covariance matrix \cite{taubin1991estimation}.
+
+Minimising $\vect{\theta}^\top \mat{M} \vect{\theta}$ subject to $\norm{\vect{\theta}}=1$ (ordinary algebraic least squares) or a deterministic quadratic constraint (such as Li--Griffiths \cite{li2004least}) ignores the positive-definite $O(\sigma_x^2)$ drift in \eqref{eq:M_expectation}, producing statistically inconsistent shrinkage towards smaller, flatter ellipsoids as $\sigma_x$ grows \cite{markovsky2004consistent,kanatani2013overviews}. Conversely, replacing the unobservable noise-free moments in $\bar{\mat{N}}_H$ with their empirical sample counterparts yields the computable hyper-accurate normalisation matrix \cite{kanatani2011hyper,kanatani2013overviews}:
+\begin{equation}
+    \mat{N}_H = \mat{N}_T + \bar{\vect{\xi}}\vect{e}^\top + \vect{e}\bar{\vect{\xi}}^\top, \qquad \mat{N}_T = \frac{1}{W}\sum_{k=1}^W \mat{J}(\vect{x}_k)\mat{J}(\vect{x}_k)^\top.
+    \label{eq:N_hyper}
+\end{equation}
+Because every entry of $\mat{J}(\vect{x})\mat{J}(\vect{x})^\top$ is linear in the elements of $\vect{\xi}(\vect{x})$ (degree $\le 2$ in $\vect{x}$), $\mat{N}_T$ is assembled directly from $\bar{\vect{\xi}}$ using exactly $30$ sparse upper-triangular terms (listed verbatim in \Cref{tab:nterms}), requiring zero additional passes over the data. Note that $\mat{N}_T$ has the direct geometric interpretation $\vect{\theta}^\top\mat{N}_T\vect{\theta} = \frac{1}{W}\sum_{k=1}^W \norm{\nabla_{\vect{x}} F(\vect{x}_k;\vect{\theta})}^2$, so the Taubin quotient
+\begin{equation}
+    \frac{\vect{\theta}^\top \mat{M} \vect{\theta}}{\vect{\theta}^\top \mat{N}_T \vect{\theta}} = \frac{\sum_{k=1}^W F(\vect{x}_k;\vect{\theta})^2}{\sum_{k=1}^W \norm{\nabla_{\vect{x}} F(\vect{x}_k;\vect{\theta})}^2}
+    \label{eq:taubin_dist}
+\end{equation}
+approximates the mean squared orthogonal (Sampson) distance of the measurements to the ellipsoid surface \cite{taubin1991estimation,chojnacki2000fitting}. Adding the rank-2 symmetric hyper-correction $\bar{\vect{\xi}}\vect{e}^\top + \vect{e}\bar{\vect{\xi}}^\top$ cancels the quadratic-monomial mean bias \eqref{eq:xi_bias}, making the generalised eigenproblem
+\begin{equation}
+    \mat{M}\vect{\theta} = \lambda \mat{N}_H \vect{\theta}
+    \label{eq:gen_eig}
+\end{equation}
+asymptotically unbiased to second order in $\sigma_x$ \cite{kanatani2011hyper,kanatani2013overviews}, with smallest eigenvalue $\lambda \approx \sigma_x^2$.
+
+\paragraph{Renormalisation iteration via shifted Cholesky inverse iteration.}
+Because $\mat{N}_H$ is indefinite (the hyper-correction introduces a small negative eigenvalue) and we wish to add a positive semi-definite geometric prior $w\mat{Q}$, \textsc{TRICAL} does not solve \eqref{eq:gen_eig} with a general QZ/QR eigensolver. Instead, following Kanatani's renormalisation formulation \cite{kanatani2013overviews}, it recasts \eqref{eq:gen_eig} as a sequence of ordinary symmetric eigenproblems seeking the unit eigenvector $\vect{\theta}$ minimising
+\begin{equation}
+    \vect{\theta}^\top \big(\mat{M} - \lambda \mat{N}_H + w\mat{Q}\big) \vect{\theta},
+    \label{eq:renorm_obj}
+\end{equation}
+where $\lambda$ is the capped Rayleigh quotient of the previous solution $\vect{\theta}_{\text{prev}}$:
+\begin{equation}
+    \lambda = \min\!\left(\frac{\vect{\theta}_{\text{prev}}^\top \mat{M}\vect{\theta}_{\text{prev}}}{\vect{\theta}_{\text{prev}}^\top \mat{N}_H \vect{\theta}_{\text{prev}}},\; \lambda_{\max}\right), \qquad \lambda_{\max} = \begin{cases} \min(10^{-2},\; 4\hat{\sigma}_x^2), & W < 16, \\ 10^{-2}, & W \ge 16, \end{cases}
+    \label{eq:lambda_cap}
+\end{equation}
+(clamping negative or non-finite quotients to $0$ or $\lambda_{\max}$ defensively). The $10^{-2}$ ceiling prevents over-correction beyond $\sigma_x = 0.1$ ($10\%$ noise), while the early $4\hat{\sigma}_x^2$ cap stops large initial calibration errors from being mistaken for noise when $W < 16$.
+
+To compute the smallest eigenvector of $\mat{A}_{\text{sys}} = \mat{M} - \lambda \mat{N}_H + w\mat{Q}$ in minimal Flash and deterministic time, \textsc{TRICAL} shifts the diagonal to guarantee positive definiteness:
+\begin{equation}
+    \mat{C} = \mat{M} - \lambda \mat{N}_H + w\mat{Q} + \delta\mat{I}_{10},
+    \label{eq:shifted_sys}
+\end{equation}
+factorises $\mat{C} = \mat{L}\mat{L}^\top$ via $10 \times 10$ Cholesky decomposition, and runs shifted inverse iteration $\vect{\theta}^{(m+1)} \leftarrow \mat{C}^{-1}\vect{\theta}^{(m)} / \norm{\mat{C}^{-1}\vect{\theta}^{(m)}}$ starting from $\vect{\theta}^{(0)} = \vect{\theta}_{\text{prev}}$. The initial shift starts one decade below the previous refit's working shift ($\delta = \max(\delta_{\text{prev}}/10, \delta_{\min})$ with $\delta_{\min} = 10^{-6}$ in \code{double} and $10^{-4}$ in \code{float}) and multiplies by $10$ upon non-positive pivot until $\delta < 1.0$. Inverse iteration runs at least $3$ and at most $12$ steps, terminating early when $\norm{\vect{\theta}^{(m+1)} - \mathrm{sgn}(\vect{\theta}^{(m)\top}\vect{\theta}^{(m+1)})\vect{\theta}^{(m)}}^2 < \tau_{\text{inv}}$ ($\tau_{\text{inv}} = 10^{-14}$ in \code{double}, $10^{-8}$ in \code{float}). Because refits occur continuously as new data arrive, warm-starting from $\vect{\theta}_{\text{prev}}$ normally converges in a single renormalisation step; if the post-fit Rayleigh quotient drops below $0.5\lambda$ (indicating that $\vect{\theta}_{\text{prev}}$ was a poor guide and over-corrected), the step is repeated once with the updated quotient.
+
+\subsection{Three-Term Geometric Prior, Consistency Hold, and Bounded Fallback Cascade}
+\label{sec:prior}
+
+When measurements cover only a restricted region of the sphere (e.g., startup, a $45^\circ$ tilt cap, or prolonged level-flight yawing), $\mat{M}$ is rank-deficient along unobserved quadric directions. Adding an isotropic ridge $\alpha \mat{I}_{10}$ would pull all parameters arbitrarily toward zero rather than toward the initial (or persisted) calibration $\vect{\theta}_0$ (defined by $\mat{G}_0, \vect{c}_0, \rho_0$). Instead, \textsc{TRICAL} constructs a geometrically decoupled, positive semi-definite rank-$9$ prior matrix $\mat{Q} \succeq \mat{0}$ satisfying $\mat{Q}\vect{\theta}_0 = \vect{0}$ (so $\vect{\theta}_0$ incurs zero penalty regardless of scale):
+\begin{equation}
+    \vect{\theta}^\top \mat{Q} \vect{\theta} = \gamma_s\,\underbrace{\fnorm{\mat{G} - \langle \mat{G}, \hat{\mat{G}}_0 \rangle_F \hat{\mat{G}}_0}^2}_{\text{shape (rank 5)}} + \gamma_z\,\underbrace{\frac{1}{3}\big(\tr(\mat{G}) + \kappa_0 F(\vect{c};\vect{\theta})\big)^2}_{\text{size (rank 1)}} + \underbrace{\beta\,\norm{\mat{G}\vect{c}_0 + \vect{q}}^2}_{\text{bias (rank 3)}},
+    \label{eq:prior_total}
+\end{equation}
+where $\hat{\mat{G}}_0 = \mat{G}_0 / \fnorm{\mat{G}_0}$, $\kappa_0 = \tr(\mat{G}_0) / \rho_0$, $\langle \mat{U}, \mat{V} \rangle_F = \sum_{i,j} U_{ij} V_{ij}$, and nominal boost factors $\gamma_s = \gamma_z = 1$. Each term plays a distinct physical role:
+
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+    \item \emph{Scale-invariant shape term (rank~5):} Projecting the symmetric $3 \times 3$ matrix $\mat{G}$ orthogonal to $\hat{\mat{G}}_0$ in the Frobenius inner product (with metric weights $(1,1,1,2,2,2)$ on the six independent entries of $\mat{G}$) penalises changes in axis scale ratios and soft-iron non-orthogonality while remaining invariant to overall ellipsoid size and centre.
+    \item \emph{Linearised size term with iterative recentring (rank~1):} At the true centre $\vect{c} = -\mat{G}^{-1}\vect{q}$, the implicit function evaluates to $F(\vect{c};\vect{\theta}) = -\rho$, so $\tr(\mat{G}) + \kappa_0 F(\vect{c};\vect{\theta}) = \tr(\mat{G}) - (\tr(\mat{G}_0)/\rho_0)\rho = 0$ precisely when the mean squared principal gain $\frac{1}{3}\tr(\mat{G}/\rho)$ matches that of the initial calibration. Evaluating $F(\vect{c};\vect{\theta}) = \vect{\xi}(\vect{c})^\top\vect{\theta}$ at a fixed reference centre $\vect{c}$ makes this penalty linear in $\vect{\theta}$ (hence quadratic in $\mat{Q}$). Whenever the fitted centre $\vect{c}_{\text{new}}$ moves by $\norm{\vect{c}_{\text{new}} - \vect{c}} \ge 0.2$ field norms, the size vector is re-evaluated at $\vect{c}_{\text{new}}$ and the eigenproblem is re-solved (up to $4$ recentrings).
+    \item \emph{Cauchy-redescending bias term (rank~3):} Since $\mat{G}\vect{c}_0 + \vect{q} = \mat{G}(\vect{c}_0 - \vect{c})$, the vector $\norm{\mat{G}\vect{c}_0 + \vect{q}}^2$ directly penalises displacement of the ellipsoid centre from $\vect{c}_0$. However, when a cold-started sensor exhibits a hard-iron bias several times larger than $B$ (e.g., $3.9\times B$ in Scenario~S3), a fixed quadratic bias penalty pulls the solution back toward $\vect{c}_0$. \textsc{TRICAL} therefore attenuates the bias penalty by a redescending factor
+    \begin{equation}
+        \beta = \frac{r_b^2}{r_b^2 + d_{\text{ev}}^2}, \qquad r_b = 0.5,
+        \label{eq:beta_redescend}
+    \end{equation}
+    where $d_{\text{ev}}^2$ measures the squared geometric distance of the observations from the initial ellipsoid $\vect{\theta}_0$:
+    \begin{equation}
+        d_{\text{ev}}^2 = \max\!\left(\frac{\vect{\theta}_0^\top \mat{M}\vect{\theta}_0}{\vect{\theta}_0^\top \mat{N}_T \vect{\theta}_0},\; \max\!\left(0,\; \norm{\bar{\vect{x}} - \vect{c}_0} - \sqrt{3 / \kappa_0}\right)^2\right).
+        \label{eq:d_ev}
+    \end{equation}
+    The second argument guards against the known breakdown of Taubin's gradient approximation far from (or deep inside) the initial ellipsoid \cite{taubin1991estimation}, using the exact Euclidean distance from the sample centroid $\bar{\vect{x}}$ to the prior sphere of radius $\sqrt{3/\kappa_0}$. Because $d_{\text{ev}}^2$ depends solely on the raw moments and fixed prior $\vect{\theta}_0$, noise cannot progressively erode $\beta$. When $\norm{\vect{b} - \vect{b}_0} \approx 4B$, $d_{\text{ev}} \approx 3$ gives $\beta \approx 0.027$, smoothly releasing the bias hold while keeping shape and size regularised.
+\end{enumerate}
+
+\paragraph{Consistency hold $h$ and $O(1/\sqrt{W})$ prior weighting.}
+A subtler failure mode arises when a well-calibrated sensor operates for long periods along a lower-dimensional submanifold (e.g., level flight or ground-vehicle yaw turns). Even when the prior ellipsoid $\vect{\theta}_0$ already matches the true sensor perfectly, random sampling fluctuations in the noise correction $\mat{M} - \lambda\mat{N}_H$ grow as $O(\sigma_x^2 \sqrt{W})$ along unobserved quadric directions. A classic Bayesian prior weight scaling as $O(\sigma_x^2 / W)$ decays too rapidly relative to these $O(\sigma_x^2 / \sqrt{W})$ noise fluctuations, permitting steady random-walk drift. Conversely, strengthening a static prior indiscriminately would bias convergence when $\vect{\theta}_0$ is inaccurate.
+
+\textsc{TRICAL} resolves this dilemma through a smooth \emph{consistency hold} $h \in [0, 1]$ comparing the prior ellipsoid's misfit $d_{\text{ev}}^2$ against the current best-fit residual variance $d_{\text{best}}^2$ (for $W > 9$):
+\begin{align}
+    d_{\text{best}}^2 &= \max\!\left(\frac{W}{W - 9}\frac{\vect{\theta}^\top \mat{M}\vect{\theta}}{\vect{\theta}^\top \mat{N}_T \vect{\theta}},\; \max\!\big(64\sqrt{W}\,\varepsilon_{\text{mach}},\; 10^{-8}\big)\right), \label{eq:d_best} \\
+    e_{\text{ex}} &= \frac{\max(0,\; d_{\text{ev}}^2 / d_{\text{best}}^2 - 1)}{0.25}, \qquad h = \frac{1}{1 + e_{\text{ex}}^2}. \label{eq:hold_h}
+\end{align}
+When the data do not contradict the initial calibration ($d_{\text{ev}}^2 \le d_{\text{best}}^2$), $h = 1$; as excess misfit exceeds $25\%$, $h$ falls rapidly toward $0$ (see \Cref{fig:geom}(c)). The scalar prior weight $w$ entering \eqref{eq:renorm_obj} is then
+\begin{equation}
+    w = \max\!\left(\frac{\hat{\sigma}_x^2}{W}\Big(300 + (20 + 400h)\sqrt{W}\Big),\;\; (1 + 7h)\sqrt{W}\,\varepsilon_{\text{mach}}\right).
+    \label{eq:prior_weight}
+\end{equation}
+Here: (i)~the constant $300$ corresponds to a nominal $\approx 10\%$ prior standard deviation on scale and bias; (ii)~the $\sqrt{W}$ growth term outweighs $O(\sqrt{W})$ sampling fluctuations along unobserved directions while still vanishing as $O(1/\sqrt{W})$ relative to observed data; (iii)~the consistency hold multiplies the growth coefficient from $20$ (when data contradict the prior) to $420$ (when data are consistent with the prior), tightly locking unobserved axes against drift; and (iv)~the rounding floor $(1 + 7h)\sqrt{W}\varepsilon_{\text{mach}}$ prevents floating-point accumulation noise in single-precision mode from masquerading as geometric curvature.
+
+\paragraph{Ellipsoid acceptance and bounded fallback cascade.}
+After solving \eqref{eq:shifted_sys}, \textsc{TRICAL} extracts $(\vect{c}, \tilde{\mat{A}})$ via the $3 \times 3$ cyclic Jacobi eigendecomposition of $\mat{G}$ in \eqref{eq:quadric_inv}. A candidate solution is accepted only if $\mat{G}$ is strictly positive definite ($\mu_{\min} > 0$), $\rho > 0$ is finite, the principal axis ratio satisfies $\sqrt{\mu_{\max}/\mu_{\min}} \le 8$, and every normalised semi-axis reciprocal $d_i = \sqrt{\mu_i/\rho}$ lies within $(0.125, 8.0)$ (preventing degenerate sheets or microscopic spheres around clustered points). If an initial solution is not an ellipsoid, \textsc{TRICAL} executes a deterministic, budget-bounded fallback ladder (capped at $B_{\text{fit}} = 24$ Cholesky factorisations per refit):
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+    \item \emph{Shape-only centre probe (once):} Temporarily set $\gamma_s = 10^4 / w$, $\gamma_z = 0$, $\lambda = 0$ to find the best-fitting ellipsoid of fixed initial shape (a far better-posed 4-DOF problem); if valid, adopt its centre $\vect{c}_{\text{probe}}$ to anchor the size term and retry.
+    \item \emph{Size-term recentring (up to $4\times$):} Re-anchor $\mat{Q}_{\text{size}}(\vect{c})$ whenever $\norm{\vect{c}_{\text{new}} - \vect{c}} \ge 0.2$.
+    \item \emph{Noise-correction drop:} If still non-ellipsoidal (or outside acceptance bounds) and $\lambda > 0$, drop $\lambda \leftarrow 0$ (recovering positive semi-definite ordinary regularised least squares) and reset $\delta \leftarrow 0$.
+    \item \emph{Progressive prior boost (up to $5$ attempts total):} Multiply $\gamma_s$ and $\gamma_z$ by $8$ per attempt until a valid ellipsoid is found or the $24$-factorisation budget is exhausted, in which case the previous published calibration remains untouched.
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}[t]{0.32\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.68, font=\scriptsize, arr/.style={-{Stealth[length=1.7mm,width=1.2mm]}, line width=0.65pt}]
+    % Raw coordinate axes
+    \draw[->, tricalgray!80] (-2.1,-1.85) -- (2.7,-1.85) node[right] {$m_x$};
+    \draw[->, tricalgray!80] (-2.1,-1.85) -- (-2.1,2.35) node[above] {$m_y$};
+    % Raw tilted ellipsoid shifted cleanly into upper right
+    \begin{scope}[shift={(0.85,0.85)}, rotate=25]
+        \draw[tricalred!85, line width=0.9pt, fill=tricalred!8] (0,0) ellipse (1.52 and 0.96);
+        \fill[tricalred] (0,0) circle (1.8pt) node[below right, xshift=-1pt, yshift=1pt] {$\vect{b}$};
+        \draw[tricalred!55, dashed] (-1.52,0) -- (1.52,0);
+        \draw[tricalred!55, dashed] (0,-0.96) -- (0,0.96);
+        \foreach \ang/\rad in {15/1.04, 48/0.96, 85/1.03, 130/0.95, 170/1.05, 215/0.97, 260/1.04, 305/0.96, 340/1.02}{
+            \fill[tricalblue!80] ({\rad*1.52*cos(\ang)}, {\rad*0.96*sin(\ang)}) circle (1.3pt);
+        }
+    \end{scope}
+    % Origin vector b
+    \draw[arr, tricalamber] (-2.1,-1.85) -- (0.80,0.80) node[pos=0.68, below right, xshift=-1pt, text=tricalamber] {$\vect{b}$};
+    % Target calibrated sphere cleanly in lower-left quadrant
+    \begin{scope}[shift={(-0.95,-0.75)}]
+        \draw[tricalteal!90, line width=0.9pt, fill=tricalteal!10] (0,0) circle (0.76);
+        \draw[arr, tricalteal] (0,0) -- (0.58,0.44) node[right, xshift=0pt, yshift=-1pt] {$\hat{\vect{h}}$};
+        \draw[arr, tricalpurple] (0,0) -- (0.14,0.73) node[above left, xshift=3pt, yshift=-1pt] {$\vect{f}_k$};
+        \draw[tricalpurple, ->, line width=0.6pt] (0.42,0.32) arc (37:79:0.53);
+        \node[text=tricalpurple] at (0.45,0.68) {\tiny $\mat{R}$};
+    \end{scope}
+    % Mapping arrow entirely inside axes
+    \draw[arr, tricalblue, bend right=26] (-0.35,1.25) to node[above left, xshift=4pt, yshift=-2pt, align=center, font=\tiny, text=tricalblue] {$\mat{R}\mat{A}(\vect{m}-\vect{b})$} (-1.30,0.08);
+\end{tikzpicture}
+\caption{Ellipsoid sphering ($\mat{A}$) \& Wahba rotation ($\mat{R}$)}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.32\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.68, font=\scriptsize, arr/.style={-{Stealth[length=1.7mm,width=1.2mm]}, line width=0.65pt}]
+    % True arc
+    \draw[tricalgray!50, line width=0.8pt, dashed] (-1.8,-0.85) .. controls (-0.7,0.55) and (0.7,1.25) .. (2.15,1.35);
+    % LRU cells 2, 1, 0
+    \draw[tricalgray!70, fill=tricalgray!10] (-1.35,-0.35) circle (0.48);
+    \node[text=tricalgray] at (-1.35,-1.00) {\tiny cell 2};
+    \draw[tricalblue!65, fill=tricalblue!8] (-0.40,0.45) circle (0.48);
+    \node[text=tricalblue!80] at (-0.40,1.12) {\tiny cell 1};
+    \draw[tricalteal!90, line width=0.85pt, fill=tricalteal!12] (0.95,1.10) circle (0.56);
+    \node[text=tricalteal] at (0.95,1.86) {\tiny active cell 0 ($g$)};
+    % Points in cell 0 (cleanly positioned)
+    \fill[tricalteal] (0.72,1.04) circle (1.5pt);
+    \fill[tricalteal] (0.90,1.22) circle (1.5pt);
+    \node[text=tricalteal!90!black, font=\tiny, anchor=east] at (0.86,1.24) {$\vect{m}_k$};
+    \fill[tricalteal] (1.16,0.92) circle (1.5pt);
+    \node[text=tricalteal!90!black, font=\tiny, anchor=west] at (1.55,0.88) {$\vect{m}_{k+2}$};
+    \draw[tricalteal!70, line width=0.45pt] (1.20,0.91) -- (1.54,0.88);
+    % Radius annotation
+    \draw[<->, tricalteal!80, line width=0.5pt] (0.95,1.10) -- (1.42,1.40) node[midway, above, font=\tiny, yshift=-1pt] {$g$};
+    % Glitch sample well clear of note box
+    \fill[tricalred] (1.95,-0.85) circle (2.2pt) node[below, yshift=-1pt, text=tricalred] {$\vect{m}_{k+1}$ (glitch)};
+    \draw[arr, tricalred, dashed] (0.94,1.20) to[bend left=22] node[right, font=\tiny, text=tricalred, align=left] {held in\\lookahead} (1.94,-0.78);
+    \draw[arr, tricalteal, dotted] (1.88,-0.83) to[bend left=24] node[left, font=\tiny, text=tricalteal, align=right] {return:\\discard!} (1.14,0.88);
+    % Fit gate band note cleanly placed bottom-left
+    \node[draw=tricalamber!80, fill=tricalwarm, rounded corners=2pt, inner sep=2.5pt, font=\tiny, align=center] at (-0.65,-1.80) {Range \& fit gate rejects\\$\abs{\norm{\hat{\vect{h}}}-B}\ge f_{\text{gate}}B$};
+\end{tikzpicture}
+\caption{4-cell LRU cache \& 1-sample lookahead}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.33\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=5.15cm, height=4.15cm,
+    xlabel={\scriptsize Normalised evidence / excess},
+    ylabel={\scriptsize Weight factor},
+    xmin=0, xmax=3.2, ymin=0, ymax=1.08,
+    xtick={0,0.5,1,2,3},
+    ytick={0,0.25,0.5,0.75,1.0},
+    tick label style={font=\tiny},
+    xlabel style={yshift=3pt},
+    ylabel style={yshift=-5pt},
+    grid=major,
+    grid style={dashed, gray!25},
+    legend pos=north east,
+    legend style={font=\tiny, draw=gray!50, fill=white, fill opacity=0.88, inner sep=2pt}
+]
+    \addplot[tricalblue, line width=1.1pt, domain=0:3.2, samples=100] {0.25 / (0.25 + x^2)};
+    \addlegendentry{$\beta(d_{\text{ev}})$}
+    \addplot[tricalamber, line width=1.1pt, dashed, domain=0:3.2, samples=100] {1 / (1 + (x/0.25)^2)};
+    \addlegendentry{$h(e_{\text{ex}})$}
+    % Mark 3.9x bias point
+    \addplot[only marks, mark=*, mark size=1.6pt, tricalblue] coordinates {(2.9, 0.0289)};
+    \node[font=\tiny, text=tricalblue, anchor=south] at (axis cs:2.55,0.09) {S3 ($3.9\times$ bias)};
+    % Mark hold=0.5 point cleanly clear of curve
+    \addplot[only marks, mark=square*, mark size=1.5pt, tricalamber] coordinates {(0.25, 0.5)};
+    \draw[tricalamber, line width=0.45pt, ->] (axis cs:0.65,0.56) -- (axis cs:0.30,0.51);
+    \node[font=\tiny, text=tricalamber, anchor=west] at (axis cs:0.66,0.57) {$e_{\text{ex}}=0.25$};
+\end{axis}
+\end{tikzpicture}
+\caption{Redescending $\beta(d_{\text{ev}})$ \& hold $h(e_{\text{ex}})$}
+\end{subfigure}
+\caption{Core geometric and adaptive mechanisms of \textsc{TRICAL}: (a)~polar decomposition separating observable ellipsoid sphering $\mat{A}$ from reference-aligned rotation $\mat{R}\in\SO$; (b)~four-cell LRU spatial cache preventing stationary over-weighting paired with one-sample lookahead glitch rejection; (c)~exact response curves of the Cauchy-redescending bias prior $\beta(d_{\text{ev}})$ (releasing $3.9\times$ hard-iron offsets to $\beta \approx 0.03$) and the misfit-gated consistency hold $h(e_{\text{ex}})$ (locking well-calibrated axes against drift while $e_{\text{ex}} \lesssim 0.25$).}
+\label{fig:geom}
+\end{figure}
+
+\subsection{Self-Consistent Noise Estimation with First-Order Prior-Pull Verification}
+\label{sec:noise}
+
+Both the prior weight $w$ in \eqref{eq:prior_weight}, the early renormalisation cap $\lambda_{\max}$ in \eqref{eq:lambda_cap}, the spatial cell radius $g$, and the calibrated-norm outlier gate depend on the normalised sensor noise standard deviation $\hat{\sigma}_x$. Until $W \ge 16$ accepted samples exist, \textsc{TRICAL} uses the caller-supplied noise parameter clamped to $[0.03, 0.05]$ field norms so that neither an overly optimistic nor an overly pessimistic initial guess destabilises early regularisation.
+
+Once $W \ge 16$ and a valid refit succeeds, \textsc{TRICAL} computes a degrees-of-freedom-adjusted geometric residual standard deviation from the Taubin quotient \eqref{eq:taubin_dist} (accounting for the $9$ fitted ellipsoid degrees of freedom):
+\begin{equation}
+    \hat{\sigma}_{\text{new}} = \clip\!\left(\sqrt{\frac{W}{W - 9}\,\frac{\vect{\theta}^\top \mat{M} \vect{\theta}}{\vect{\theta}^\top \mat{N}_T \vect{\theta}}},\;\; 10^{-4},\;\; 0.1\right).
+    \label{eq:noise_est}
+\end{equation}
+Updating $\hat{\sigma}_x$ na\"ively to $\hat{\sigma}_{\text{new}}$ creates a dangerous positive feedback loop whenever the prior temporarily holds $\vect{\theta}$ away from the true ellipsoid: the resulting misfit inflates $\hat{\sigma}_{\text{new}}$, which increases $w \propto \hat{\sigma}_x^2$ in \eqref{eq:prior_weight}, which pulls $\vect{\theta}$ even further from the data. \textsc{TRICAL} eliminates this feedback via an asymmetric update rule:
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+    \item \emph{Unconditional lowering:} Because prior-induced misfit can only increase the geometric residual above the true noise floor, $\hat{\sigma}_{\text{new}}$ is an upper bound on $\sigma_x$; whenever $\hat{\sigma}_{\text{new}} < \hat{\sigma}_x$, $\hat{\sigma}_x$ is lowered immediately to $\hat{\sigma}_{\text{new}}$.
+    \item \emph{Guarded raising (first-order prior-pull test):} Raising $\hat{\sigma}_x$ is attempted only if $\hat{\sigma}_{\text{new}} > 1.05\,\hat{\sigma}_x$, inverse iteration has tightly converged ($\norm{\Delta\vect{\theta}}^2 < 10^{-8}$), and consecutive fits agree ($\abs{\vect{\theta}^\top\vect{\theta}_{\text{prev}}} > 1 - 10^{-5}$). Under those conditions, \textsc{TRICAL} forms the tangent gradient of the prior penalty on $\mathbb{S}^9$:
+    \begin{equation}
+        \vect{g} = w\big(\mat{Q}\vect{\theta} - (\vect{\theta}^\top \mat{Q}\vect{\theta})\vect{\theta}\big).
+        \label{eq:prior_grad}
+    \end{equation}
+    Weakening the prior weight from $w$ to $\epsilon w$ (with $\epsilon = 0.1$) would, to first order, displace $\vect{\theta}$ by $\Delta\vect{\theta} = (1 - \epsilon)\mat{C}_\epsilon^{-1}\vect{g}$, where $\mat{C}_\epsilon = \mat{M} - \lambda\mat{N}_H + \epsilon w\mat{Q} + \delta\mat{I}_{10}$, reducing the objective by $(1 - \epsilon)^2 \vect{g}^\top \mat{C}_\epsilon^{-1} \vect{g}$. \textsc{TRICAL} factorises $\mat{C}_\epsilon$ (within the same 24-factorisation refit budget) and raises $\hat{\sigma}_x \leftarrow \hat{\sigma}_{\text{new}}$ if and only if
+    \begin{equation}
+        (1 - \epsilon)^2\,\vect{g}^\top \mat{C}_\epsilon^{-1} \vect{g} < 0.1\,\vect{\theta}^\top \mat{M} \vect{\theta},
+        \label{eq:prior_pull_test}
+    \end{equation}
+    certifying that the elevated residual is genuine sensor noise rather than prior pull.
+\end{itemize}
+
+\subsection{Spatial Cell Gating, Lookahead Glitch Rejection, and Regime-Change Recovery}
+\label{sec:gating}
+
+Real-world embedded sensors spend long intervals stationary or near a single heading while occasionally encountering severe transient magnetic interference (e.g., passing ferrous objects, motor current surges, or communication bus glitches). Because fourth-order moments weight outliers by the fourth power of distance, a single unrejected spike of $300\,\mu\text{T}$ ($6B$) contributes $\sim 6^4 \approx 1{,}300\times$ the algebraic leverage of a valid sample. \textsc{TRICAL} protects its sufficient statistics through four lightweight, $O(1)$-memory front-end stages executed in \code{TRICAL\_estimate\_update}:
+
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+    \item \emph{Four-cell LRU spatial cache:} Incoming raw measurements are grouped into spherical spatial cells of adaptive radius $g = \max(0.1,\; 8\hat{\sigma}_x)\,s_0$, ensuring that pure sensor noise does not spuriously spawn new cells. The four most recently visited cells are stored in an LRU array (slot~$0$ is the active cell). A cell's centroid is updated as the arithmetic mean of its first $8$ assigned samples. Each cell enforces a sample quota
+    \begin{equation}
+        q = \min\!\left(60{,}000,\; \left\lfloor 64\,\frac{g}{0.1\,s_0} \right\rfloor\right),
+        \label{eq:cell_quota}
+    \end{equation}
+    scaling proportionally with $g$ so noisier cells average more samples before saturating. When a measurement falls within active cell~$0$ and its count has reached $q$, the call clears any pending lookahead/rejection state and returns immediately (costing $295$ cycles on Cortex-M4F, preventing stationary over-weighting).
+    \item \emph{Plausibility range gate and calibrated-norm fit gate:} Measurements leaving a saturated cell (or entering an unsaturated cell) must pass two geometric plausibility gates:
+    \begin{align}
+        \norm{\vect{x}_k - \bar{\vect{x}}} &< r_{\text{gate}}, \qquad r_{\text{gate}} = \begin{cases} 8, & W < 16, \\ 4(1 + r_{\text{rms}}), & W \ge 16, \end{cases} \label{eq:range_gate} \\
+        \big|\norm{\hat{\vect{h}}_k} - B\big| &< f_{\text{gate}}\,B, \qquad f_{\text{gate}} = \max(0.25,\; 8\hat{\sigma}_x) \quad (W \ge 16), \label{eq:fit_gate}
+    \end{align}
+    where $r_{\text{rms}} = \sqrt{\max\!\big(0,\; \frac{1}{W}\sum \norm{\vect{x}_k}^2 - \norm{\bar{\vect{x}}}^2\big)}$ is the empirical RMS spread in normalised coordinates updated on each refit.
+    \item \emph{One-sample lookahead glitch rejection:} Whenever an accepted measurement leaves active cell~$0$ (and cell~$0$ is non-empty), it is not accumulated immediately; instead it is staged in a single-sample candidate slot (\Cref{fig:geom}(b)). If the very next sample returns to cell~$0$, the staged candidate is silently discarded as an isolated single-sample jump. Only if the next sample also lies outside cell~$0$ is the staged candidate committed to the moment sums (promoting its cell to slot~$0$), and the new sample either merges into the promoted cell or becomes the next staged candidate.
+    \item \emph{Multi-location override and permanent regime-change restart:} Rigid outlier gates risk permanently locking out valid data if the sensor moves into a previously unvisited hemisphere where an early fit is inaccurate, or if a permanent hard-iron change occurs (e.g., attaching a payload or moving to a different magnetic environment). \textsc{TRICAL} tracks consecutive rejections along with a spatial diversity anchor: the rejection counter increments only for runs of the same gate type, and a run is marked \emph{multi-location} once at least one rejected sample lies further than $g$ from the first rejected sample (preventing a stuck or rail-saturated sensor from triggering recovery). After $>64$ consecutive multi-location fit-gate rejections, \eqref{eq:fit_gate} is overridden so the new measurements pull the ellipsoid to the true locus. After $\ge 256$ consecutive multi-location range-gate rejections, \textsc{TRICAL} restarts moment accumulation centred at the new measurement location while retaining the current scale matrix and leaving the published state untouched until a valid new fit supersedes it.
+\end{enumerate}
+
+Refitting is triggered only when a sample moves to a different cell, $W \ge 9$, and the count of accumulated samples since the previous refit satisfies $n_{\text{pend}} \ge \min(8,\; \lfloor W / 16 \rfloor)$. During startup ($W < 128$), every novel cell transition refits promptly; once converged ($W \ge 128$), refits are throttled to at most once per $8$ novel samples regardless of angular velocity.
+
+\subsection{Closed-Form Reference-Field Alignment and Uncertainty Propagation}
+\label{sec:wahba}
+
+\paragraph{Order-independent Wahba polar alignment.}
+When the caller passes a finite, non-zero reference direction vector $\vect{f}_k \in \R^3$ alongside $\vect{m}_k$ (passing \code{NULL} or aliasing \code{reference\_field == measurement} indicates magnitude-only operation), \textsc{TRICAL} normalises $\hat{\vect{f}}_k = \vect{f}_k / \norm{\vect{f}_k}$ and updates $12$ running cross-moment sums using the same dimensionless coordinates $\vect{x}_k$:
+\begin{equation}
+    \mat{S}_{fx} \leftarrow \mat{S}_{fx} + \hat{\vect{f}}_k \vect{x}_k^\top \in \R^{3 \times 3}, \qquad \vect{s}_f \leftarrow \vect{s}_f + \hat{\vect{f}}_k \in \R^3, \qquad N_r \leftarrow N_r + 1.
+    \label{eq:cross_moments}
+\end{equation}
+On each refit, given the updated ellipsoid centre $\vect{c}$ and symmetric factor $\tilde{\mat{A}}$, the calibrated unit-sphere vectors are $\tilde{\vect{u}}_k = \tilde{\mat{A}}(\vect{x}_k - \vect{c})$. Because $\tilde{\mat{A}} = \tilde{\mat{A}}^\top$, the attitude profile matrix $\mat{K} = \frac{1}{N_r}\sum_{k=1}^{N_r} \hat{\vect{f}}_k \tilde{\vect{u}}_k^\top$ \cite{wahba1965least,markley1988attitude} is reconstructed directly from the $12$ stored sums without retaining any individual reference vectors, regularised by a small multiple ($\alpha_R = 10^{-3}$) of the prior rotation $\mat{R}_0$:
+\begin{equation}
+    \mat{K} = \frac{1}{N_r}\big(\mat{S}_{fx} - \vect{s}_f \vect{c}^\top\big)\tilde{\mat{A}} + \alpha_R\,\mat{R}_0.
+    \label{eq:wahba_K}
+\end{equation}
+Maximising $\tr(\mat{R}^\top\mat{K})$ over $\mat{R} \in \SO$ yields the proper orthogonal polar factor of $\mat{K}$ \cite{markley1988attitude,higham1986computing}. Rather than invoking a full $3 \times 3$ SVD, \textsc{TRICAL} computes the $3 \times 3$ symmetric eigendecomposition $\mat{K}^\top\mat{K} = \mat{V}\diag(\sigma_1^2, \sigma_2^2, \sigma_3^2)\mat{V}^\top$ via the same cyclic Jacobi kernel used for $\mat{G}$. Selecting the unit eigenvectors $\vect{v}_1, \vect{v}_2$ associated with the two largest eigenvalues, forming $\vect{u}_1 = \mat{K}\vect{v}_1 / \norm{\mat{K}\vect{v}_1}$ and Gram--Schmidt-orthogonalised $\vect{u}_2 = (\mat{K}\vect{v}_2 - (\vect{u}_1^\top\mat{K}\vect{v}_2)\vect{u}_1) / \norm{\cdot}$, and completing both right-handed bases via cross products $\vect{u}_3 = \vect{u}_1 \times \vect{u}_2$ and $\vect{v}_3 = \vect{v}_1 \times \vect{v}_2$ produces
+\begin{equation}
+    \mat{R} = \vect{u}_1\vect{v}_1^\top + \vect{u}_2\vect{v}_2^\top + \vect{u}_3\vect{v}_3^\top \in \SO.
+    \label{eq:polar_R}
+\end{equation}
+This construction guarantees $\det(\mat{R}) = +1$ identically and remains numerically exact even when all reference vectors are strictly coplanar ($\sigma_3 = 0$, requiring only $\sigma_2 > 64\varepsilon_{\text{mach}}\sigma_1$). Finally, the published calibration $\vect{b} = \vect{o} + s_0\vect{c}$ and $\mat{D} = (B/s_0)\mat{R}\tilde{\mat{A}} - \mat{I}_3$ is written atomically into \code{state[12]} only after every element passes bit-level IEEE-754 finiteness and \code{float} range checks.
+
+\paragraph{First-order variance propagation.}
+When the caller queries uncertainty via \code{TRICAL\_estimate\_get\_ext}, \textsc{TRICAL} computes approximate marginal variances of all $12$ calibration parameters without storing a running $12 \times 12$ covariance matrix. To first order \cite{kanatani2013overviews}, the covariance of the unit quadric eigenvector $\vect{\theta} \in \mathbb{S}^9$ is
+\begin{equation}
+    \bm{\Sigma}_{\vect{\theta}} = \frac{\hat{\sigma}_x^2\,(\vect{\theta}^\top \mat{N}_T \vect{\theta})}{W}\,\mat{P}_{\perp}\mat{C}^{-1}\mat{P}_{\perp}, \qquad \mat{P}_{\perp} = \mat{I}_{10} - \vect{\theta}\vect{\theta}^\top,
+    \label{eq:sigma_theta}
+\end{equation}
+where $\mat{C} = \mat{M} - \lambda\mat{N}_H + w\mat{Q} + \delta\mat{I}_{10}$ is re-factorised once via Cholesky decomposition. Letting $\vect{\phi}(\vect{\theta}) \in \R^{12}$ denote the map from $\vect{\theta}$ to $(\vect{b}, \mathrm{vec}(\mat{D}))$ (incorporating the current $\mat{R}$), its $12 \times 10$ Jacobian $\mat{J}_{\vect{\phi}} = \partial\vect{\phi}/\partial\vect{\theta}$ is evaluated by central finite differences with step $\Delta = 10^{-4}$ (\code{double}) or $3 \times 10^{-3}$ (\code{float}) along each basis coordinate of $\vect{\theta}$ ($20$ calls to the fast $3 \times 3$ ellipsoid extractor). The diagonal parameter variances are then obtained directly via $12$ Cholesky triangular solves without explicitly inverting $\mat{C}$:
+\begin{equation}
+    \mathrm{Var}(s_m) = \frac{\hat{\sigma}_x^2\,(\vect{\theta}^\top \mat{N}_T \vect{\theta})}{W}\,\norm{\mat{L}^{-1}\mat{P}_{\perp}\vect{j}_m}^2, \qquad m = 0,\dots,11,
+    \label{eq:state_var}
+\end{equation}
+where $\vect{j}_m^\top$ is the $m$-th row of $\mat{J}_{\vect{\phi}}$. If $W < 10$ or the factorisation fails, conservative fallback variances are returned ($B^2$ for bias components and $1.0$ for scale entries).
+
+%------------------------------------------------------------------------------
+% FORMAL ALGORITHMS 1, 2, 3
+%------------------------------------------------------------------------------
+
+\begin{algorithm}[!htbp]
+\caption{Online measurement ingestion and gating (\code{TRICAL\_estimate\_update})}
+\label{alg:update}
+\footnotesize
+\begin{algorithmic}[1]
+\Require Instance state $(\vect{s}, \vect{o}, s_0, \vect{S}, \mat{S}_{fx}, \vect{s}_f, N_r, \text{LRU cells}, \text{candidate})$, raw $\vect{m}_k \in \R^3$, optional $\vect{f}_k \in \R^3 \cup \{\varnothing\}$
+\If{any component of $\vect{m}_k$ is non-finite \textbf{or} $B \notin [10^{-12}, 10^{12}]$}
+    \State \Return
+\EndIf
+\If{caller mutated public \code{state} since last publish}
+    \State Re-initialise origin $\vect{o} \leftarrow \vect{b}_0$, scale $s_0$ via \eqref{eq:scale_s0}, prior $\vect{\theta}_0$, and reset $\vect{S}, \text{cells}$
+\EndIf
+\State $\text{in\_cell} \leftarrow (\norm{\vect{m}_k - \text{cell}_0.\text{centre}} < g)$
+\If{$\text{in\_cell}$ \textbf{and} $\text{cell}_0.\text{count} \ge q$}
+    \State Clear staged lookahead candidate and rejection run; \Return \Comment{$O(1)$ stationary early exit}
+\EndIf
+\If{$\text{in\_cell}$}
+    \State Clear staged lookahead candidate \Comment{Previous off-cell jump returned immediately}
+\EndIf
+\State $\vect{x}_k \leftarrow (\vect{m}_k - \vect{o}) / s_0$
+\If{$\norm{\vect{x}_k - \bar{\vect{x}}} \ge r_{\text{gate}}$} \Comment{Range gate \eqref{eq:range_gate}}
+    \If{multi-location range-rejection run reaches $256$}
+        \State Restart accumulator at $\vect{o} \leftarrow \vect{m}_k$ preserving scale matrix (keep published \code{state})
+    \EndIf
+    \State \Return
+\ElsIf{$f_{\text{gate}} > 0$ \textbf{and} $\abs{\norm{(\mat{I}_3+\hat{\mat{D}})(\vect{m}_k - \hat{\vect{b}})} - B} \ge f_{\text{gate}} B$} \Comment{Fit gate \eqref{eq:fit_gate}}
+    \If{multi-location fit-rejection run $\le 64$}
+        \State \Return
+    \EndIf
+\Else
+    \State Reset rejection run counter to $0$
+\EndIf
+\State $\text{changed} \leftarrow \text{false}$
+\If{\textbf{not} $\text{in\_cell}$ \textbf{and} $\text{cell}_0.\text{count} > 0$} \Comment{1-sample lookahead glitch filter}
+    \If{staged candidate $(\vect{m}_c, \vect{f}_c)$ exists}
+        \State $\text{changed} \leftarrow \textsc{UseSample}(\vect{m}_c, \vect{f}_c)$; clear candidate; recompute $\text{in\_cell}$ for $\vect{m}_k$
+    \EndIf
+    \If{\textbf{not} $\text{in\_cell}$}
+        \State Stage $(\vect{m}_k, \vect{f}_k)$ as candidate; \textbf{goto} line~\ref{alg:refit_check}
+    \EndIf
+\EndIf
+\State $\text{changed} \leftarrow \text{changed} \lor \textsc{UseSample}(\vect{m}_k, \vect{f}_k)$ \Comment{Update LRU cell, 35 monomials $\vect{S}$, optional $\mat{S}_{fx}, \vect{s}_f$}
+\If{$\text{changed}$ \textbf{and} $W \ge 9$ \textbf{and} $n_{\text{pend}} \ge \min(8, \lfloor W/16 \rfloor)$} \label{alg:refit_check}
+    \State $n_{\text{pend}} \leftarrow 0$; call \textsc{Refit} (\Cref{alg:refit})
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[!htbp]
+\caption{Bounded hyper-accurate renormalisation refit (\code{\_trical\_refit} \& \code{\_fit\_step})}
+\label{alg:refit}
+\footnotesize
+\begin{algorithmic}[1]
+\Require Accumulated sums $\vect{S}$, prior $\vect{\theta}_0$, current $\vect{\theta}_{\text{prev}}$, shift $\delta_{\text{prev}}$, budget $B_{\text{fit}} \leftarrow 24$
+\If{\code{TRICAL\_WIDE\_IS\_FLOAT} \textbf{and} $W \ge 131{,}072$}
+    \State $\vect{S} \leftarrow 0.5\,\vect{S}$ \Comment{Exact binary32 exponent halving}
+\EndIf
+\State Compute $\bar{\vect{x}} = (S_{1,0,0}, S_{0,1,0}, S_{0,0,1})^\top / W$
+\If{$\norm{\bar{\vect{x}}} > 1.5$}
+    \State Shift origin $\vect{o}_{\text{new}} \leftarrow \mathrm{fl}_{32}(\vect{o} + s_0\bar{\vect{x}})$, $\vect{\delta} \leftarrow (\vect{o}_{\text{new}}-\vect{o})/s_0$; apply \eqref{eq:binomial_shift}--\eqref{eq:quadric_shift}
+\EndIf
+\State Assemble basis mean $\bar{\vect{\xi}}$ via \eqref{eq:moment_lookup}; refresh data range gate $r_{\text{gate}} \leftarrow 4(1 + r_{\text{rms}})$ if $W \ge 16$
+\State Initialise prior $\mat{Q}$ ($\beta$ via \eqref{eq:beta_redescend}, hold $h$ via \eqref{eq:hold_h}, size term at $\vect{c}_0$); compute $\lambda$ \eqref{eq:lambda_cap} and $w$ \eqref{eq:prior_weight} \label{alg:refit_step_start}
+\State $\text{probed} \leftarrow \text{false}$, $\text{recentred} \leftarrow 0$, $\text{attempt} \leftarrow 0$, $\delta \leftarrow \max(\delta_{\text{prev}}/10, \delta_{\min})$
+\While{$B_{\text{fit}} > 0$}
+    \State Factorise $\mat{C} = \mat{M} - \lambda\mat{N}_H + w\mat{Q} + \delta\mat{I}_{10}$ ($\delta \leftarrow 10\delta$ on failure, decrementing $B_{\text{fit}}$)
+    \State Solve smallest eigenvector $\vect{\theta}$ by $3\text{--}12$ inverse iterations from $\vect{\theta}_{\text{prev}}$
+    \State Check ellipsoid validity $(\vect{c}, \tilde{\mat{A}})$ via \eqref{eq:quadric_inv} ($\mu_{\min}>0, \rho>0, \sqrt{\mu_{\max}/\mu_{\min}} \le 8, d_i \in (0.125, 8)$)
+    \If{not an ellipsoid \textbf{and not} $\text{probed}$}
+        \State $\text{probed} \leftarrow \text{true}$; run shape-only probe ($\gamma_s \leftarrow 10^4/w, \gamma_z \leftarrow 0, \lambda \leftarrow 0$); if valid, re-anchor size at $\vect{c}_{\text{probe}}$ and \textbf{continue}
+    \EndIf
+    \If{ellipsoid \textbf{and} $\text{recentred} < 4$ \textbf{and} $\norm{\vect{c} - \vect{c}_{\text{size}}} \ge 0.2$}
+        \State Re-anchor $\mat{Q}_{\text{size}}$ at $\vect{c}$; $\text{recentred} \leftarrow \text{recentred} + 1$; \textbf{continue}
+    \EndIf
+    \If{valid acceptable ellipsoid}
+        \State \textbf{break}
+    \ElsIf{$\text{attempt} \ge 5$}
+        \State \Return \Comment{Budget/attempt cap: keep previous published state}
+    \Else
+        \State $\text{attempt} \leftarrow \text{attempt} + 1$; \textbf{if} $\lambda > 0$ \textbf{then} $\lambda \leftarrow 0, \delta \leftarrow 0$ \textbf{else} $\gamma_s \leftarrow 8\gamma_s, \gamma_z \leftarrow 8\gamma_z$
+    \EndIf
+\EndWhile \label{alg:refit_step_end}
+\If{$\lambda > 0$ \textbf{and} $(\vect{\theta}^\top\mat{M}\vect{\theta}) / (\vect{\theta}^\top\mat{N}_H\vect{\theta}) < 0.5\lambda$}
+    \State Repeat lines~\ref{alg:refit_step_start}--\ref{alg:refit_step_end} once using updated Rayleigh quotient within remaining $B_{\text{fit}}$
+\EndIf
+\If{$W \ge 16$}
+    \State Compute $\hat{\sigma}_{\text{new}}$ via \eqref{eq:noise_est}; lower $\hat{\sigma}_x$ unconditionally, or raise if converged and prior-pull test \eqref{eq:prior_pull_test} passes
+\EndIf
+\State Update cell radius $g$, quota $q$, and fit gate $f_{\text{gate}}$; solve Wahba $\mat{R}$ (\Cref{alg:wahba}) and publish finite $(\hat{\vect{b}}, \hat{\mat{D}})$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[!htbp]
+\caption{Wahba polar alignment (\code{\_trical\_polar\_rotation}) and variance (\code{\_trical\_variance})}
+\label{alg:wahba}
+\footnotesize
+\begin{algorithmic}[1]
+\Require Ellipsoid $(\vect{c}, \tilde{\mat{A}})$, cross-moments $(\mat{S}_{fx}, \vect{s}_f, N_r)$, prior $\mat{R}_0$, Cholesky factor $\mat{L}$ of $\mat{C}$
+\If{$N_r > 0$} \Comment{Part A: Closed-form proper rotation $\mat{R}\in\SO$}
+    \State Form $\mat{K} \leftarrow \frac{1}{N_r}(\mat{S}_{fx} - \vect{s}_f\vect{c}^\top)\tilde{\mat{A}} + 10^{-3}\mat{R}_0$
+    \State Compute eigenvalues $w_1 \ge w_2 \ge w_3$ and eigenvectors $\vect{v}_1,\vect{v}_2,\vect{v}_3$ of $\mat{K}^\top\mat{K}$ via 12-sweep cyclic Jacobi
+    \State $\vect{u}_1 \leftarrow \mat{K}\vect{v}_1 / \norm{\mat{K}\vect{v}_1}$; \; $\tilde{\vect{u}}_2 \leftarrow \mat{K}\vect{v}_2 - (\vect{u}_1^\top\mat{K}\vect{v}_2)\vect{u}_1$
+    \If{$\norm{\tilde{\vect{u}}_2} > 64\varepsilon_{\text{mach}}\norm{\mat{K}\vect{v}_1}$}
+        \State $\vect{u}_2 \leftarrow \tilde{\vect{u}}_2 / \norm{\tilde{\vect{u}}_2}$; \; $\vect{u}_3 \leftarrow \vect{u}_1 \times \vect{u}_2$; \; $\vect{v}_3 \leftarrow \vect{v}_1 \times \vect{v}_2$; \; $\mat{R} \leftarrow \sum_{i=1}^3 \vect{u}_i\vect{v}_i^\top$
+    \Else
+        \State $\mat{R} \leftarrow \mat{R}_0$
+    \EndIf
+\Else
+    \State $\mat{R} \leftarrow \mat{R}_0$
+\EndIf
+\Statex \textit{On demand (\code{TRICAL\_estimate\_get\_ext}): Part B: First-order parameter variances}
+\State Scale $\alpha \leftarrow \hat{\sigma}_x^2 (\vect{\theta}^\top\mat{N}_T\vect{\theta}) / W$; step $\Delta \leftarrow 10^{-4}$ (\code{double}) or $3\times 10^{-3}$ (\code{float})
+\For{$j = 0,\dots,9$} \Comment{Central-difference $12 \times 10$ numerical Jacobian $\mat{J}_{\vect{\phi}}$}
+    \State $\vect{\theta}^{\pm} \leftarrow (\vect{\theta} \pm \Delta\vect{e}_j) / \norm{\vect{\theta} \pm \Delta\vect{e}_j}$; \; extract states $\vect{s}^{\pm} \leftarrow \vect{\phi}(\vect{\theta}^{\pm})$; \; column $\mat{J}_{\vect{\phi}}(:,j) \leftarrow (\vect{s}^+ - \vect{s}^-) / (2\Delta)$
+\EndFor
+\For{$m = 0,\dots,11$}
+    \State Project row $\vect{p}_m \leftarrow \mat{P}_{\perp} \mat{J}_{\vect{\phi}}(m,:)^\top$; \; solve $\mat{L}\vect{z}_m = \vect{p}_m$; \; $\mathrm{Var}(s_m) \leftarrow \alpha\,\norm{\vect{z}_m}^2$
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+%==============================================================================
+\section{Embedded Implementation and Verification}
+\label{sec:impl}
+%==============================================================================
+
+\subsection{ISO C99 Design, Precision Modes, and State Persistence}
+
+\textsc{TRICAL} is implemented in strict ISO~C99 (\code{-std=c99}) across two source files (\code{src/TRICAL.c}, \code{src/fit.c}) and three headers (\code{include/TRICAL.h}, \code{src/fit.h}, \code{src/linalg.h}) totalling $1{,}930$ executable source lines. All estimator state resides inside a single caller-allocated struct \code{TRICAL\_instance\_t}:
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+    \item \emph{Zero heap and zero static RAM:} The library never calls \code{malloc}, \code{calloc}, \code{realloc}, or \code{free}, and defines zero mutable static or global variables (\code{.data = 0 B}, \code{.bss = 0 B}). Multiple independent sensor instances execute concurrently on separate threads or cores without locks.
+    \item \emph{Compile-time accumulator precision (\code{TRICAL\_WIDE\_TYPE}):} The public API, calibrated outputs, and $12$-element \code{state} vector are always single-precision \code{float} so the calibration hot path stays single-precision on every target. Internal sufficient statistics and $10 \times 10$ linear algebra default to \code{double} ($840\,\text{B}$ per \code{TRICAL\_instance\_t}), or switch to \code{float} ($568\,\text{B}$) via \code{-DTRICAL\_WIDE\_TYPE=float} for single-precision-only MCUs such as Arm Cortex-M4F (\code{fpv4-sp-d16}), verified by a compile-time static assertion enforcing $\le 2{,}048\,\text{B}$.
+    \item \emph{Caller state persistence and dynamic field-norm rescaling:} Applications may persist the 12-element state array (\code{instance.state}) in non-volatile memory across power cycles and restore it before calling \code{TRICAL\_estimate\_update}; \textsc{TRICAL} detects caller modifications via bit-pattern comparison against its last published copy and re-anchors its geometric prior $\vect{\theta}_0$ automatically (rejecting non-finite or singular caller writes and restoring the last valid state). Calling \code{TRICAL\_norm\_set} dynamically rescales the published matrix $\mat{I}_3 + \hat{\mat{D}}$ proportionally to $B_{\text{new}}/B_{\text{old}}$ without discarding accumulated moments—enabling seamless geomagnetic field-strength updates from a World Magnetic Model during long-range flights.
+    \item \emph{Bit-level IEEE-754 finiteness guards:} Rather than relying on \code{isfinite()}, which aggressive compiler optimisations can elide, \textsc{TRICAL} inspects IEEE-754 exponent bitfields directly via \code{memcpy} (\code{0x7f800000} for binary32, \code{0x7ff} for binary64 \cite{ieee754}), ensuring deterministic rejection of \code{NaN} and $\pm\infty$ inputs.
+\end{itemize}
+
+\subsection{Trigonometry-Free Linear Algebra and Optional \code{libm}-Free Build}
+
+Standard embedded C libraries frequently pull in several kilobytes of \code{libm} trigonometric and transcendental code (e.g., \code{sin}, \code{cos}, \code{tan}, \code{acos}, \code{atan2}, \code{pow}). \textsc{TRICAL} avoids all transcendental functions by construction: its $3 \times 3$ symmetric eigensolver (\code{trical\_eigen\_sym3} in \code{src/linalg.h}) executes $12$ deterministic cyclic Jacobi sweeps computing Givens rotations algebraically via $t = \mathrm{sgn}(\tau)/(\abs{\tau} + \sqrt{1+\tau^2})$, $c = 1/\sqrt{1+t^2}$, $s = tc$ \cite{golub2013matrix}. The library's sole mathematical primitive is square root (\code{sqrtf}/\code{sqrt}), which lowers directly to single-cycle-issued hardware \code{vsqrt.f32}/\code{vsqrt.f64} instructions on Cortex-M7 (\code{fpv5-d16}) under \code{-fno-math-errno}.
+
+For strictly bare-metal targets lacking double-precision FPU instructions (such as Cortex-M4F or Cortex-M0+) or environments prohibiting \code{-lm} linkage altogether, compiling with \code{-DTRICAL\_NO\_LIBM=ON} removes \code{<math.h>} completely and substitutes portable IEEE-754 square-root kernels (\code{\_trical\_sqrtf} and \code{\_trical\_sqrtd}): positive subnormals are prescaled by $2^{24}$ (binary32) or $2^{54}$ (binary64), an initial seed is formed in $O(1)$ integer arithmetic by bit-level exponent halving (\code{(bits \textgreater{}\textgreater{} 1) + 0x1fc00000u} for binary32; \code{(bits \textgreater{}\textgreater{} 1) + (0x1ff80000ull \textless{}\textless{} 32)} for binary64), and $4$ (binary32) or $5$ (binary64) Newton--Raphson refinements $g \leftarrow \frac{1}{2}(g + x/g)$ converge quadratically to full IEEE-754 machine precision.
+
+\subsection{Pre-Qualification Assurance and Structural Coverage}
+
+To support safety-critical avionics and robotics integration under FAA~AC~20-148 Reusable Software Component (RSC) guidance \cite{ac20148} and RTCA~DO-178C / EUROCAE~ED-12C Design Assurance Level~A (DAL~A) \cite{do178c}, \textsc{TRICAL} is continuously verified in CI using the \code{sfwa/qa} v0.3.0 assurance pipeline \cite{trical_repo}. Every commit generates a reproducible Pre-Qualification Data Package (QDP) enforcing:
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+    \item \emph{Bidirectional requirements traceability:} $50$ formal high- and low-level requirements across five specification modules (\code{api}, \code{constraints}, \code{estimator}, \code{fit}, \code{linalg}) traced bidirectionally to source implementations and host/target test cases.
+    \item \emph{$100\%$ structural coverage including MC/DC:} Verified via Clang/LLVM instrumentation (\code{-fcoverage-mcdc}) across all four build variants (\code{double}, \code{float}, \code{double} with \code{NO\_LIBM}, and \code{float} with \code{NO\_LIBM}), achieving $1{,}134/1{,}134$ regions ($100\%$), $63/63$ functions ($100\%$), $1{,}930/1{,}930$ lines ($100\%$), $720/720$ branches ($100\%$), and $121/121$ Modified Condition/Decision Coverage (MC/DC) independence pairs across all $52$ multi-condition decisions ($100\%$).
+    \item \emph{Strict MISRA~C:2012 compliance:} Analysed in strict mode via \code{cppcheck -{}-addon=misra} with zero undeviated violations across Mandatory, Required, and Advisory rules (four formally documented and audited deviations covering public API linkage, bit-pattern \code{memcmp} checks on state arrays, white-box test linkage, and compile-time \code{TRICAL\_WIDE\_TYPE} token pasting \cite{misrac2012}).
+    \item \emph{Acyclic call-graph, zero-heap, and Cortex-M7 bare-metal target execution:} LLVM IR data/control-coupling and static call-graph analyses confirm zero recursion, zero indirect calls, zero dynamic stack allocation, and zero mutable globals. The requirements test suite executes directly on bare-metal Arm Cortex-M7 emulation (QEMU \code{mps2-an500}, \code{fpv5-d16}, hardware divide-by-zero and unaligned-access traps enabled), recording a runtime stack high-water mark of $3{,}680\,\text{B}$ against a verified worst-case static call-chain bound of $3{,}136\text{--}3{,}296\,\text{B}$ (depending on optimisation level).
+\end{itemize}
+
+%==============================================================================
+\section{Experimental Evaluation}
+\label{sec:eval}
+%==============================================================================
+
+\subsection{Evaluation Protocol and Open-Source Baselines}
+\label{sec:protocol}
+
+We evaluate all four \textsc{TRICAL}~(v2) build configurations (\code{double}, \code{double} with \code{NO\_LIBM}, \code{float}, and \code{float} with \code{NO\_LIBM}) head-to-head against five verbatim-compiled open-source C/C++ magnetometer calibration libraries summarised in \Cref{tab:baselines}.
+
+\begin{table}[t]
+\centering
+\caption{Overview of calibrated algorithms evaluated in the comparative benchmark suite. All third-party implementations were compiled verbatim from upstream sources without modifying solver mathematics.}
+\label{tab:baselines}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}llcl>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Library} & \textbf{Licence} & \textbf{Mode} & \textbf{Ref.\ Align.} & \textbf{Core Estimation Method} \\
+\midrule
+\textbf{\textsc{TRICAL} v2} \cite{trical_repo} & MIT & Streaming ($O(1)$) & Yes (Wahba) & Hyper-accurate Taubin/Kanatani renormalisation on 35 monomials + 3-term prior \& hold \\
+\textsc{TRICAL} v1 (UKF) \cite{trical_repo} & MIT & Streaming ($O(1)$) & Required & 12-state Unscented Kalman Filter \cite{wan2000ukf,julier2004unscented} (unit-scaled with reference direction) \\
+NXP Sensor Fusion v7.2 \cite{nxp_sensor_fusion,ozyagcilar2015an4246} & BSD-3 & Streaming (392 bins) & No & 4/7/10-element algebraic eigensolver over a $14 \times 28$ spherical bin buffer \\
+ArduPilot \code{CompassCalibrator} \cite{ardupilot_compasscal} & GPL-3.0 & One-shot (300 pts) & No & Two-phase Levenberg--Marquardt (4-DOF sphere $\to$ 9-DOF ellipsoid) \\
+Magneto~1.4 \cite{magneto14} & Public Dom. & Offline batch ($O(N)$) & No & Li--Griffiths \cite{li2004least} constrained algebraic ellipsoid fit (\code{double}) \\
+\code{michal34512} \cite{michal34512_magcal} & MIT & Offline batch ($O(N)$) & No & Li--Griffiths \cite{li2004least} pure-C algebraic ellipsoid fit (\code{double}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Ground-truth sensor model and metrics.}
+Synthetic evaluation datasets use a true local geomagnetic field magnitude $B_{\text{true}} = 50.0\,\mu\text{T}$ ($500\,\text{mG}$) and a symmetric positive-definite soft-iron matrix $\mat{A}_{\text{true}}$ with $\approx 8\%$ axis scale anisotropy and $3\text{--}4\%$ cross-axis coupling, normalised to $\det(\mat{A}_{\text{true}}) = 1.000000$ so that NXP Sensor Fusion's $\det(\mat{W}^{-1}) = 1$ convention is evaluated on strictly equal footing with known-norm solvers:
+\begin{equation}
+    \mat{A}_{\text{base}} = \det(\mat{A}_0)^{-1/3}\mat{A}_0, \qquad \mat{A}_0 = \begin{bmatrix} 1.08 & 0.035 & -0.025 \\ 0.035 & 0.93 & 0.030 \\ -0.025 & 0.030 & 1.02 \end{bmatrix}.
+    \label{eq:A_base}
+\end{equation}
+Raw measurements are generated via \eqref{eq:forward_model} with nominal hard-iron bias $\vect{b}_{\text{base}} = (18, -12, 9)^\top\,\mu\text{T}$ ($\norm{\vect{b}_{\text{base}}} = 23.4\,\mu\text{T}$). Every scenario is evaluated over $10$ independent deterministic random seeds on a held-out, noise-free $1{,}000$-point Fibonacci sphere $\{\vect{h}_i\}_{i=1}^{1000}$ ($\norm{\vect{h}_i} = B_{\text{true}}$) using four metrics:
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+    \item \emph{3D Vector RMS error (\%):} $E_{\text{vec}} = \frac{100}{B_{\text{true}}}\sqrt{\frac{1}{1000}\sum_{i=1}^{1000}\norm{\hat{\vect{h}}_i - \vect{h}_i}^2}$ (primary holistic figure of merit capturing bias, scale, non-orthogonality, and mounting misalignment simultaneously).
+    \item \emph{Field-Norm RMS error (\%):} $E_{\text{norm}} = \frac{100}{B_{\text{true}}}\sqrt{\frac{1}{1000}\sum_{i=1}^{1000}(\norm{\hat{\vect{h}}_i} - B_{\text{true}})^2}$.
+    \item \emph{Hard-Iron Bias error ($\mu\text{T}$):} $E_{\text{bias}} = \norm{\hat{\vect{b}} - \vect{b}_{\text{true}}}$.
+    \item \emph{3D Angular RMS error ($^\circ$):} $E_{\text{ang}} = \sqrt{\frac{1}{1000}\sum_{i=1}^{1000}\arccos^2\!\big(\frac{\hat{\vect{h}}_i^\top \vect{h}_i}{\norm{\hat{\vect{h}}_i} B_{\text{true}}}\big)}$.
+\end{itemize}
+
+\paragraph{Fair comparator configuration.}
+\textsc{TRICAL}~v2 runs strictly magnitude-only (\code{reference\_field = NULL}) on S1--S6 and receives $5^\circ$-noisy reference directions on S7, using its default initial noise floor (no oracle $\sigma$ supplied). Because \textsc{TRICAL}~v1 (UKF) diverges to \code{NaN} at raw $50\,\mu\text{T}$ scale and requires an external directional reference, it is given unit-normalised inputs ($\vect{m}_k / B_{\text{true}}$), oracle noise $\sigma / B_{\text{true}}$, and ground-truth reference directions on S1--S6 ($5^\circ$-noisy on S7)—marked with an asterisk ($\ast$) throughout to note this privileged information. NXP~v7.2 operates in native $\mu\text{T}$ ($10\,\text{counts}/\mu\text{T}$) via \code{fInvertMagCal} $\to$ \code{iUpdateMagBuffer} $\to$ \code{fRunMagCalibration}, flushing any in-progress time-sliced solve and one final \code{CAL\_INTERVAL} check at phase end. ArduPilot \code{CompassCalibrator} runs in native mG ($\times 10$) with expected field $0.5\,\text{G}$ and relaxed \code{offset\_max = 3000} ($300\,\mu\text{T}$) and \code{tolerance = 100} ($10\,\mu\text{T}$) so S2 and S3 are not artificially gated out. Magneto~1.4 and \code{michal34512} perform full-batch double-precision solves over all $N$ samples.
+
+\paragraph{Seven benchmark scenarios (S1--S7).}
+\textbf{S1}~(Clean 3D tumble): smooth multi-axis tumble, $\sigma = 0.25\,\mu\text{T}$ ($0.5\%\,B$), $N = 2{,}000$.
+\textbf{S2}~(High noise): full 3D tumble with $\sigma = 2.5\,\mu\text{T}$ ($5.0\%\,B$), $N = 2{,}000$.
+\textbf{S3}~(Large hard-iron bias): full 3D tumble with $\vect{b} = (150, -100, 80)^\top\,\mu\text{T}$ ($\norm{\vect{b}} = 197\,\mu\text{T} \approx 3.9\,B$), $\sigma = 0.5\,\mu\text{T}$, $N = 2{,}000$.
+\textbf{S4}~(Post-calibration yaw-only drift): Phase~1 clean 3D tumble ($N = 1{,}000, \sigma = 0.25\,\mu\text{T}$) followed continuously by Phase~2 yaw rotation with $\pm 10^\circ$ roll/pitch perturbation at $60^\circ$ magnetic inclination ($N = 2{,}000, \sigma = 0.5\,\mu\text{T}$).
+\textbf{S5}~(Cold-start partial coverage): sensor restricted to a $45^\circ$ half-angle spherical cap from identity cold start ($\sigma = 0.5\,\mu\text{T}, N = 1{,}500$).
+\textbf{S6}~(Magnetic glitches): full 3D tumble ($\sigma = 0.5\,\mu\text{T}, N = 2{,}000$) with $2\%$ independent random single-sample spikes of magnitude $150\text{--}400\,\mu\text{T}$ ($3\text{--}8\,B$) in random directions.
+\textbf{S7}~(Mounting misalignment): $\mat{A}_{\text{true}} = \mat{R}_{\text{mis}}(15^\circ)\mat{A}_{\text{base}}$ with $15^\circ$ rigid sensor-to-body rotation plus $5^\circ$ RMS noisy reference directions ($\sigma = 0.5\,\mu\text{T}, N = 2{,}000$).
+
+\subsection{Calibration Accuracy Across Seven Operating Regimes}
+\label{sec:accuracy}
+
+\begin{table}[t]
+\centering
+\caption{Calibration accuracy across scenarios S1--S7 over $10$ random seeds. Primary entries report median 3D Vector RMS error $E_{\text{vec}}$ (\%) with interquartile range $[\text{Q1}, \text{Q3}]$ underneath; parentheses indicate acceptance counts when below $10/10$. \textsc{TRICAL}~v2 \code{NO\_LIBM} builds produce identical medians to their \code{libm} counterparts on all scenarios (except $2.004\%$ vs $2.043\%$ for \code{float} on S5). Best magnitude-only / aligned medians per column are bolded.}
+\label{tab:accuracy}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Library} & \textbf{S1: Clean} & \textbf{S2: 5\% Noise} & \textbf{S3: 3.9$\times$ Bias} & \textbf{S4: Yaw-Only} & \textbf{S5: 45$^\circ$ Cap} & \textbf{S6: 2\% Glitches} & \textbf{S7: 15$^\circ$+Ref} \\
+\midrule
+\textbf{\textsc{TRICAL} v2 (\code{double})} & \textbf{0.062\%} & \textbf{0.535\%} & \textbf{0.125\%} & \textbf{0.072\%} & 2.317\% & \textbf{0.155\%} & \textbf{0.305\%} \\
+ & \textcolor{tricalgray}{[0.059,\,0.064]} & \textcolor{tricalgray}{[0.463,\,0.657]} & \textcolor{tricalgray}{[0.102,\,0.130]} & \textcolor{tricalgray}{[0.058,\,0.079]} & \textcolor{tricalgray}{[1.841,\,2.412]} & \textcolor{tricalgray}{[0.123,\,26.91]} & \textcolor{tricalgray}{[0.237,\,0.347]} \\
+\addlinespace[2pt]
+\textbf{\textsc{TRICAL} v2 (\code{float})} & \textbf{0.062\%} & \textbf{0.535\%} & \textbf{0.125\%} & \textbf{0.072\%} & \textbf{2.043\%} & \textbf{0.155\%} & \textbf{0.305\%} \\
+ & \textcolor{tricalgray}{[0.059,\,0.064]} & \textcolor{tricalgray}{[0.463,\,0.657]} & \textcolor{tricalgray}{[0.102,\,0.130]} & \textcolor{tricalgray}{[0.058,\,0.079]} & \textcolor{tricalgray}{[1.661,\,3.083]} & \textcolor{tricalgray}{[0.123,\,28.39]} & \textcolor{tricalgray}{[0.237,\,0.347]} \\
+\addlinespace[2pt]
+\textsc{TRICAL} v1 (UKF)$^\ast$ & 1.375\% & 1.628\% & 66.07\% & 0.906\% & 26.66\% & 3.839\% & 18.89\% \\
+ & \textcolor{tricalgray}{[0.904,\,1.631]} & \textcolor{tricalgray}{[1.621,\,1.867]} & \textcolor{tricalgray}{[63.30,\,68.69]} & \textcolor{tricalgray}{[0.757,\,1.276]} & \textcolor{tricalgray}{[26.65,\,26.71]} & \textcolor{tricalgray}{[3.428,\,6.121]} & \textcolor{tricalgray}{[18.85,\,18.93]} \\
+\addlinespace[2pt]
+NXP Sensor Fusion v7.2 & 0.217\% & 3.340\% & 0.387\% & 0.171\% & 19.52\% & 35.22\% {\tiny(2/10)} & 21.32\% \\
+ & \textcolor{tricalgray}{[0.194,\,0.354]} & \textcolor{tricalgray}{[1.654,\,5.574]} & \textcolor{tricalgray}{[0.355,\,0.477]} & \textcolor{tricalgray}{[0.146,\,0.234]} & \textcolor{tricalgray}{[13.87,\,26.45]} & \textcolor{tricalgray}{[22.79,\,47.66]} & \textcolor{tricalgray}{[21.31,\,21.33]} \\
+\addlinespace[2pt]
+ArduPilot \code{CompassCal} & 0.167\% & 1.594\% & 0.252\% & N/A & REJ {\tiny(0/10)} & REJ {\tiny(0/10)} & 21.31\% \\
+ & \textcolor{tricalgray}{[0.131,\,0.170]} & \textcolor{tricalgray}{[1.390,\,2.008]} & \textcolor{tricalgray}{[0.202,\,0.305]} & \textcolor{tricalgray}{(one-shot)} & \textcolor{tricalgray}{(status=3)} & \textcolor{tricalgray}{(status=8)} & \textcolor{tricalgray}{[21.30,\,21.31]} \\
+\addlinespace[2pt]
+Magneto~1.4 (batch) & \textbf{0.062\%} & 0.824\% & 0.132\% & N/A & 57.39\% & 41.15\% & 21.31\% \\
+ & \textcolor{tricalgray}{[0.059,\,0.066]} & \textcolor{tricalgray}{[0.718,\,0.842]} & \textcolor{tricalgray}{[0.105,\,0.137]} & \textcolor{tricalgray}{(batch)} & \textcolor{tricalgray}{[56.72,\,59.30]} & \textcolor{tricalgray}{[39.30,\,52.52]} & \textcolor{tricalgray}{[21.31,\,21.32]} \\
+\addlinespace[2pt]
+\code{michal34512} (batch) & \textbf{0.062\%} & 0.692\% & 0.128\% & N/A & 112.3\% & 42.04\% & 21.31\% \\
+ & \textcolor{tricalgray}{[0.061,\,0.064]} & \textcolor{tricalgray}{[0.640,\,0.737]} & \textcolor{tricalgray}{[0.106,\,0.132]} & \textcolor{tricalgray}{(batch)} & \textcolor{tricalgray}{[110.5,\,114.7]} & \textcolor{tricalgray}{[38.47,\,53.25]} & \textcolor{tricalgray}{[21.31,\,21.32]} \\
+\midrule
+\multicolumn{8}{@{}l}{\textit{Complementary medians for \textup{\textsc{TRICAL}}~v2 (\textup{\code{double}}) — Norm RMS $E_{\text{norm}}$ / Bias $E_{\text{bias}}$ ($\mu$T) / Angle $E_{\text{ang}}$:}} \\
+\textsc{TRICAL} v2 (\code{double}) & 0.040\% & 0.342\% & 0.078\% & 0.047\% & 1.615\% & 0.097\% & 0.075\% \\
+ & 0.019\,/\,$0.027^\circ$ & 0.112\,/\,$0.236^\circ$ & 0.031\,/\,$0.054^\circ$ & 0.017\,/\,$0.031^\circ$ & 0.984\,/\,$0.953^\circ$ & 0.060\,/\,$0.069^\circ$ & 0.036\,/\,$0.167^\circ$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Cref{tab:accuracy}, \Cref{fig:convergence}, and \Cref{fig:scenarios} present the complete accuracy comparison across all seven regimes:
+
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+    \item \emph{Clean 3D tumble (S1) and large hard-iron bias (S3):} \textsc{TRICAL}~v2 matches the double-precision full-dataset offline batch solvers (Magneto~1.4 and \code{michal34512}) to three decimal places on S1 ($0.062\%$ 3D error, $0.019\,\mu\text{T}$ bias error, $0.027^\circ$ angular RMS) and edges them out on S3 ($0.125\%$ vs $0.128\text{--}0.132\%$), while outperforming NXP~v7.2 ($0.217\% / 0.387\%$) and ArduPilot ($0.167\% / 0.252\%$) by $2.0\text{--}3.5\times$ because \textsc{TRICAL} retains statistical information from all $2{,}000$ samples instead of discarding observations beyond a $300\text{--}360$ bin cap. By contrast, \textsc{TRICAL}~v1 (UKF) fails to recover the $197\,\mu\text{T}$ offset in S3 ($66.07\%$ error) due to linearisation breakdown.
+    \item \emph{High sensor noise (S2, $5.0\%$ $\sigma$):} \textsc{TRICAL}~v2 achieves $0.535\%$ 3D error ($0.112\,\mu\text{T}$ bias, $0.236^\circ$ angle), outperforming every comparator including both double-precision batch Li--Griffiths solvers (\code{michal34512} $0.692\%$, Magneto~1.4 $0.824\%$), ArduPilot ($1.594\%$), and NXP~v7.2 ($3.340\%$, $6.2\times$ worse). This margin stems directly from hyper-accurate noise-bias removal (\Cref{sec:hyper}).
+    \item \emph{Online yaw-only stability (S4) and cold-start $45^\circ$ spherical cap (S5):} On S4, \textsc{TRICAL}~v2 maintains $0.072\%$ error ($2.4\times$ tighter than NXP's $0.171\%$). On S5, unregularised Li--Griffiths explodes to $57.4\text{--}112.3\%$ error, ArduPilot stalls in its sample-collection state ($0/10$ completions), and NXP~v7.2 degrades to $19.5\%$ (falling back to a 7-element model). \textsc{TRICAL}~v2's three-term geometric prior constrains the unobserved lower hemisphere to $2.04\text{--}2.32\%$ 3D error ($<1.0^\circ$ angular RMS) across $10/10$ seeds.
+    \item \emph{Transient magnetic glitches (S6, $2\%$ spikes of $150\text{--}400\,\mu\text{T}$):} Every competing magnitude-only calibrator breaks down: ArduPilot's spatial distance filter actively prefers far-away spikes ($0/10$, \code{FAIL\_OFS}), NXP~v7.2 rejects $8/10$ seeds and exhibits $35.2\%$ error on the remaining two, and offline Li--Griffiths degrades to $41\text{--}42\%$. \textsc{TRICAL}~v2's median error remains $0.155\%$ ($0.069^\circ$ angle) across $10/10$ seeds. Notably, \Cref{tab:accuracy} and \Cref{fig:convergence}(d) transparently show a heavy upper quartile ($\text{Q3} = 26.9\%$) arising from $3/10$ seeds where a random spike arrived during the first $15$ cold-start samples before the calibrated-norm fit gate \eqref{eq:fit_gate} activates at $W = 16$; we analyse this startup edge case in \Cref{sec:discussion}.
+    \item \emph{Mounting misalignment with noisy directional references (S7):} All four magnitude-only comparators recover the field norm ($0.07\text{--}0.19\%$) yet suffer an irreducible $21.3\%$ 3D vector error ($12.24^\circ$ RMS angle) because the $15^\circ$ rotation $\mat{R}$ is unobservable from magnitude alone. Fusing the $5^\circ$-noisy reference directions via \eqref{eq:wahba_K}--\eqref{eq:polar_R}, \textsc{TRICAL}~v2 recovers the full 3D vector to $0.305\%$ ($0.167^\circ$ RMS angle, a $70\times$ reduction in vector error).
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[
+    group style={group size=2 by 2, horizontal sep=1.15cm, vertical sep=1.25cm},
+    width=0.47\textwidth, height=4.45cm,
+    ymode=log, ymin=0.04, ymax=135,
+    ytick={0.1,1,10,100},
+    yticklabels={0.1,1,10,100},
+    grid=major, grid style={dashed, gray!25},
+    tick label style={font=\scriptsize},
+    label style={font=\scriptsize},
+    title style={font=\footnotesize\bfseries, yshift=-3pt}
+]
+% --- (a) S1 Clean 3D tumble ---
+\nextgroupplot[
+    title={(a) S1: Clean 3D tumble ($\sigma = 0.5\%$)}, xmin=0, xmax=2000, ylabel={3D Vector RMS Error (\%)},
+    legend to name=convlegend,
+    legend columns=5,
+    legend style={font=\scriptsize, draw=gray!50, /tikz/every even column/.append style={column sep=5pt}}
+]
+    \addplot[name path=s1q1, draw=none, forget plot] coordinates {
+        (1,47.484)(20,7.147)(40,1.391)(60,1.587)(80,0.595)(120,0.512)(160,0.261)(200,0.236)
+        (300,0.174)(400,0.140)(600,0.106)(800,0.084)(1000,0.075)(1250,0.076)(1500,0.066)(2000,0.059)
+    };
+    \addplot[name path=s1q3, draw=none, forget plot] coordinates {
+        (1,47.484)(20,16.022)(40,12.382)(60,4.664)(80,3.263)(120,1.316)(160,0.811)(200,0.438)
+        (300,0.287)(400,0.171)(600,0.113)(800,0.110)(1000,0.094)(1250,0.085)(1500,0.080)(2000,0.064)
+    };
+    \addplot[tricalblue!22, forget plot] fill between[of=s1q1 and s1q3];
+    \addplot[tricalblue, line width=1.15pt] coordinates {
+        (1,47.484)(20,9.906)(40,2.315)(60,1.946)(80,1.032)(120,0.615)(160,0.350)(200,0.270)
+        (300,0.227)(400,0.158)(600,0.107)(800,0.101)(1000,0.085)(1250,0.080)(1500,0.076)(2000,0.062)
+    }; \addlegendentry{\textsc{TRICAL} v2 (\code{double}, IQR)}
+    \addplot[tricalteal, line width=0.95pt, densely dashed] coordinates {
+        (1,47.484)(20,9.907)(40,2.316)(60,1.940)(80,1.030)(120,0.614)(160,0.350)(200,0.270)
+        (300,0.227)(400,0.158)(600,0.107)(800,0.101)(1000,0.085)(1250,0.079)(1500,0.076)(2000,0.062)
+    }; \addlegendentry{\textsc{TRICAL} v2 (\code{float})}
+    \addplot[tricalamber, line width=1.05pt, mark=triangle*, mark size=1.4pt, mark repeat=3] coordinates {
+        (1,47.484)(20,47.484)(40,47.484)(60,47.484)(80,47.484)(120,47.484)(160,8.341)(200,8.341)
+        (300,8.341)(400,8.341)(600,8.341)(800,5.010)(1000,4.687)(1250,4.687)(1500,4.687)(2000,0.217)
+    }; \addlegendentry{NXP v7.2}
+    \addplot[tricalpurple, line width=0.95pt, dotted] coordinates {
+        (1,47.222)(20,42.267)(40,38.108)(60,34.439)(80,29.844)(120,24.392)(160,19.647)(200,17.733)
+        (300,15.786)(400,9.643)(600,3.729)(800,2.543)(1000,1.902)(1250,1.643)(1500,1.455)(2000,1.375)
+    }; \addlegendentry{\textsc{TRICAL} v1 (UKF)$^\ast$}
+    \addplot[tricalred, line width=0.85pt, dashdotted] coordinates {(1,0.062)(2000,0.062)};
+    \addlegendentry{Magneto 1.4 (offline)}
+
+% --- (b) S2 High noise ---
+\nextgroupplot[title={(b) S2: High-noise 3D tumble ($\sigma = 5.0\%$)}, xmin=0, xmax=2000]
+    \addplot[name path=s2q1, draw=none, forget plot] coordinates {
+        (1,47.484)(20,8.737)(40,5.553)(60,5.045)(80,4.385)(120,3.084)(160,3.179)(200,2.993)
+        (300,1.626)(400,1.269)(600,0.960)(800,0.757)(1000,0.668)(1250,0.608)(1500,0.506)(2000,0.463)
+    };
+    \addplot[name path=s2q3, draw=none, forget plot] coordinates {
+        (1,47.484)(20,17.390)(40,13.342)(60,14.593)(80,16.264)(120,13.167)(160,13.114)(200,7.139)
+        (300,3.260)(400,2.148)(600,1.155)(800,0.921)(1000,0.836)(1250,0.743)(1500,0.722)(2000,0.657)
+    };
+    \addplot[tricalblue!22, forget plot] fill between[of=s2q1 and s2q3];
+    \addplot[tricalblue, line width=1.15pt] coordinates {
+        (1,47.484)(20,13.900)(40,6.677)(60,6.231)(80,5.595)(120,5.794)(160,3.984)(200,4.596)
+        (300,2.838)(400,1.478)(600,1.062)(800,0.853)(1000,0.820)(1250,0.702)(1500,0.635)(2000,0.535)
+    };
+    \addplot[tricalteal, line width=0.95pt, densely dashed] coordinates {
+        (1,47.484)(20,13.900)(40,6.677)(60,6.232)(80,5.595)(120,5.794)(160,3.984)(200,4.597)
+        (300,2.838)(400,1.478)(600,1.062)(800,0.852)(1000,0.820)(1250,0.702)(1500,0.635)(2000,0.535)
+    };
+    \addplot[tricalamber, line width=1.05pt, mark=triangle*, mark size=1.4pt, mark repeat=3] coordinates {
+        (1,47.484)(20,47.484)(40,47.484)(60,47.484)(80,47.484)(120,47.484)(160,8.944)(200,8.944)
+        (300,8.944)(400,8.944)(600,8.944)(800,5.465)(1000,5.465)(1250,5.465)(1500,3.340)(2000,3.340)
+    };
+    \addplot[tricalpurple, line width=0.95pt, dotted] coordinates {
+        (1,47.303)(20,41.868)(40,37.992)(60,34.250)(80,31.270)(120,29.965)(160,28.406)(200,25.034)
+        (300,19.268)(400,11.555)(600,5.292)(800,3.022)(1000,2.421)(1250,2.010)(1500,1.769)(2000,1.628)
+    };
+    \addplot[tricalred, line width=0.85pt, dashdotted] coordinates {(1,0.824)(2000,0.824)};
+
+% --- (c) S5 45-deg cap ---
+\nextgroupplot[title={(c) S5: Cold-start $45^\circ$ spherical cap}, xmin=0, xmax=1500, xlabel={Sample count $n$}, ylabel={3D Vector RMS Error (\%)}]
+    \addplot[name path=s5q1, draw=none, forget plot] coordinates {
+        (1,47.484)(20,47.484)(40,47.484)(60,10.504)(80,10.480)(120,7.649)(160,5.303)(200,3.420)
+        (300,2.890)(400,2.603)(600,2.747)(800,2.368)(1000,2.446)(1250,1.930)(1500,1.841)
+    };
+    \addplot[name path=s5q3, draw=none, forget plot] coordinates {
+        (1,47.484)(20,47.484)(40,47.484)(60,12.945)(80,11.322)(120,9.858)(160,8.411)(200,5.749)
+        (300,4.266)(400,3.611)(600,3.275)(800,3.401)(1000,3.281)(1250,2.803)(1500,2.412)
+    };
+    \addplot[tricalblue!22, forget plot] fill between[of=s5q1 and s5q3];
+    \addplot[tricalblue, line width=1.15pt] coordinates {
+        (1,47.484)(20,47.484)(40,47.484)(60,11.846)(80,11.175)(120,8.839)(160,8.004)(200,4.069)
+        (300,3.464)(400,3.148)(600,2.832)(800,2.770)(1000,2.855)(1250,2.449)(1500,2.317)
+    };
+    \addplot[tricalteal, line width=0.95pt, densely dashed] coordinates {
+        (1,47.484)(20,47.484)(40,47.484)(60,11.855)(80,11.181)(120,8.822)(160,7.973)(200,4.133)
+        (300,3.463)(400,3.095)(600,2.886)(800,2.571)(1000,2.895)(1250,2.192)(1500,2.043)
+    };
+    \addplot[tricalamber, line width=1.05pt, mark=triangle*, mark size=1.4pt, mark repeat=3] coordinates {
+        (1,47.484)(20,47.484)(40,47.484)(60,47.484)(80,47.484)(120,47.484)(160,47.484)(200,10.379)
+        (300,10.379)(400,10.379)(600,10.379)(800,10.379)(1000,10.379)(1250,19.518)(1500,19.518)
+    };
+    \addplot[tricalpurple, line width=0.95pt, dotted] coordinates {
+        (1,47.358)(20,45.918)(40,45.206)(60,44.455)(80,43.020)(120,39.163)(160,34.976)(200,31.804)
+        (300,27.878)(400,27.456)(600,27.612)(800,26.566)(1000,26.962)(1250,26.464)(1500,26.662)
+    };
+    \addplot[tricalred, line width=0.85pt, dashdotted] coordinates {(1,57.386)(1500,57.386)};
+
+% --- (d) S6 2% glitches ---
+\nextgroupplot[title={(d) S6: 3D tumble + $2\%$ glitches ($150\text{--}400\,\mu\text{T}$)}, xmin=0, xmax=2000, xlabel={Sample count $n$}]
+    \addplot[name path=s6q1, draw=none, forget plot] coordinates {
+        (1,47.484)(20,10.601)(40,6.342)(60,2.990)(80,2.885)(120,2.367)(160,1.198)(200,0.954)
+        (300,0.314)(400,0.319)(600,0.242)(800,0.190)(1000,0.162)(1250,0.155)(1500,0.155)(2000,0.123)
+    };
+    \addplot[name path=s6q3, draw=none, forget plot] coordinates {
+        (1,47.484)(20,66.093)(40,78.296)(60,64.171)(80,70.808)(120,75.773)(160,62.532)(200,66.772)
+        (300,68.836)(400,52.793)(600,38.232)(800,38.069)(1000,34.251)(1250,31.207)(1500,29.232)(2000,26.909)
+    };
+    \addplot[tricalblue!20, forget plot] fill between[of=s6q1 and s6q3];
+    \addplot[tricalblue, line width=1.15pt] coordinates {
+        (1,47.484)(20,22.381)(40,10.024)(60,7.342)(80,5.655)(120,5.073)(160,4.364)(200,2.556)
+        (300,2.189)(400,0.817)(600,0.306)(800,0.248)(1000,0.241)(1250,0.214)(1500,0.184)(2000,0.155)
+    };
+    \addplot[tricalteal, line width=0.95pt, densely dashed] coordinates {
+        (1,47.484)(20,22.384)(40,10.024)(60,7.344)(80,5.659)(120,5.086)(160,4.375)(200,2.565)
+        (300,2.191)(400,0.812)(600,0.306)(800,0.248)(1000,0.241)(1250,0.214)(1500,0.184)(2000,0.155)
+    };
+    \addplot[tricalamber, line width=1.05pt, mark=triangle*, mark size=1.4pt, mark repeat=3] coordinates {
+        (1,47.484)(20,47.484)(40,47.484)(60,47.484)(80,47.484)(120,47.484)(160,47.484)(200,47.484)
+        (300,47.484)(400,47.484)(600,47.484)(800,47.484)(1000,47.484)(1250,47.484)(1500,47.484)(2000,47.484)
+    };
+    \addplot[tricalpurple, line width=0.95pt, dotted] coordinates {
+        (1,47.391)(20,43.118)(40,39.555)(60,36.001)(80,32.152)(120,26.171)(160,21.576)(200,19.071)
+        (300,11.999)(400,8.189)(600,5.017)(800,4.244)(1000,4.013)(1250,3.933)(1500,4.044)(2000,3.839)
+    };
+    \addplot[tricalred, line width=0.85pt, dashdotted] coordinates {(1,41.153)(2000,41.153)};
+\end{groupplot}
+\node[anchor=north] at ($(group c1r2.south east)!0.5!(group c2r2.south west) - (0,0.88cm)$) {\pgfplotslegendfromname{convlegend}};
+\end{tikzpicture}
+\caption{Online convergence of 3D Vector RMS error versus sample count $n$ across $10$ random seeds (solid curves show medians; shaded band shows \textsc{TRICAL}~v2 \code{double} interquartile range $[\text{Q1},\text{Q3}]$). \textsc{TRICAL}~v2 \code{float} overlaps \code{double} almost identically across all four regimes and outperforms both online comparators and the offline Magneto~1.4 batch reference on S2, S5, and S6. In~(d), NXP~v7.2 stays near the uncalibrated baseline ($47.5\%$) because $8/10$ seeds fail to publish a valid fit under $2\%$ spikes.}
+\label{fig:convergence}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    bar width=4.6pt,
+    width=0.98\textwidth, height=5.5cm,
+    ymode=log, log origin=infty, ymin=0.03, ymax=240,
+    ytick={0.05,0.1,0.5,1,5,10,50,100},
+    yticklabels={0.05,0.1,0.5,1,5,10,50,100},
+    ylabel={Median 3D Vector RMS Error (\%)},
+    symbolic x coords={S1,S2,S3,S4,S5,S6,S7},
+    xtick=data,
+    xticklabels={S1\\[-2pt]{\tiny Clean},S2\\[-2pt]{\tiny 5\% Noise},S3\\[-2pt]{\tiny 3.9$\times$ Bias},S4\\[-2pt]{\tiny Yaw-Only},S5\\[-2pt]{\tiny 45$^\circ$ Cap},S6\\[-2pt]{\tiny 2\% Glitches},S7\\[-2pt]{\tiny 15$^\circ$+Ref}},
+    xticklabel style={align=center, font=\scriptsize},
+    yticklabel style={font=\scriptsize},
+    ylabel style={font=\footnotesize},
+    enlarge x limits=0.09,
+    grid=major, ymajorgrids=true, xmajorgrids=false,
+    grid style={dashed, gray!25},
+    legend style={at={(0.5,1.03)}, anchor=south, legend columns=6, font=\scriptsize, draw=gray!50, /tikz/every even column/.append style={column sep=5pt}}
+]
+    \addplot[fill=tricalblue, draw=tricalblue!80!black] coordinates {(S1,0.062)(S2,0.535)(S3,0.125)(S4,0.072)(S5,2.317)(S6,0.155)(S7,0.305)};
+    \addlegendentry{\textsc{TRICAL} v2 (\code{double})}
+    \addplot[fill=tricalteal!80, draw=tricalteal!90!black] coordinates {(S1,0.062)(S2,0.535)(S3,0.125)(S4,0.072)(S5,2.043)(S6,0.155)(S7,0.305)};
+    \addlegendentry{\textsc{TRICAL} v2 (\code{float})}
+    \addplot[fill=tricalamber!85, draw=tricalamber!90!black] coordinates {(S1,0.217)(S2,3.340)(S3,0.387)(S4,0.171)(S5,19.518)(S6,35.223)(S7,21.321)};
+    \addlegendentry{NXP v7.2}
+    \addplot[fill=tricalslate!65, draw=tricalslate] coordinates {(S1,0.167)(S2,1.594)(S3,0.252)(S7,21.309)};
+    \addlegendentry{ArduPilot}
+    \addplot[fill=tricalred!80, draw=tricalred!90!black] coordinates {(S1,0.062)(S2,0.824)(S3,0.132)(S5,57.386)(S6,41.153)(S7,21.313)};
+    \addlegendentry{Magneto 1.4}
+    \addplot[fill=tricalpurple!70, draw=tricalpurple] coordinates {(S1,1.375)(S2,1.628)(S3,66.070)(S4,0.906)(S5,26.662)(S6,3.839)(S7,18.888)};
+    \addlegendentry{\textsc{TRICAL} v1 (UKF)$^\ast$}
+    % Annotate rejections / partial acceptance cleanly in open space
+    \node[font=\tiny, text=tricalslate, anchor=south] at (axis cs:S5,105) {AP: REJ (0/10)};
+    \node[font=\tiny, text=tricalslate, anchor=south] at (axis cs:S6,105) {AP: REJ (0/10)};
+    \node[font=\tiny, text=tricalamber!90!black] at (axis cs:S6,58) {2/10};
+\end{axis}
+\end{tikzpicture}
+\caption{Summary comparison of median 3D Vector RMS error (\%) across all seven scenarios on a logarithmic scale (lower is better; all bars rise from $0.03\%$). Missing bars on S4 indicate one-shot/batch algorithms inapplicable to continuous multi-phase operation; ArduPilot rejects $10/10$ runs on S5 and S6, and NXP~v7.2 accepts only $2/10$ runs on S6 (\code{michal34512} closely tracks Magneto~1.4 except reaching $112.3\%$ on S5; omitted from bars for clarity and reported in \Cref{tab:accuracy}).}
+\label{fig:scenarios}
+\end{figure}
+
+\subsection{Component Ablation, Long-Duration Stability, and Uncertainty Calibration}
+\label{sec:ablation}
+
+To isolate the quantitative contribution of each mathematical component in \Cref{sec:algo}, we conducted five controlled ablation studies using instrumented copies of \textsc{TRICAL}~v2 (\code{double}) over $10$ random seeds per configuration (and $50$ seeds for uncertainty calibration).
+
+\paragraph{Hyper-accurate noise-bias elimination.}
+\Cref{fig:ablation}(a) sweeps isotropic sensor noise $\sigma / B$ from $0.5\%$ to $10.0\%$ on full 3D tumbles ($N = 2{,}000$), comparing full hyper-accurate \textsc{TRICAL}~v2 ($\mat{N}_H = \mat{N}_T + \bar{\vect{\xi}}\vect{e}^\top + \vect{e}\bar{\vect{\xi}}^\top$), Taubin-only normalisation ($\mat{N}_T$ without the hyper-correction), uncorrected algebraic least squares ($\lambda \equiv 0$), and Magneto~1.4 (Li--Griffiths). Below $\sigma / B = 2\%$, all estimators converge within $0.02\%$ of one another. As noise increases to $5\text{--}10\%$, statistical noise shrinkage dominates the algebraic baselines: at $\sigma / B = 10\%$, hyper-accurate \textsc{TRICAL}~v2 achieves $1.345\%$ 3D error versus $1.957\%$ for Taubin-only ($31.3\%$ error reduction), $2.088\%$ for $\lambda=0$ ($35.6\%$ reduction), and $2.364\%$ for Magneto~1.4 ($43.1\%$ reduction).
+
+\paragraph{Glitch-rate sweep.}
+\Cref{fig:ablation}(b) varies the per-sample glitch probability $p_g \in [0\%, 10\%]$ ($150\text{--}400\,\mu\text{T}$ spikes, $\sigma = 0.5\,\mu\text{T}, N = 2{,}000$). Disabling all gating immediately collapses \textsc{TRICAL} to $>104\%$ error even at $p_g = 0.5\%$, confirming the fourth-power sensitivity of unguarded algebraic moments. Enabling range and fit gating maintains $0.093\text{--}0.161\%$ median error across $p_g \in [0.5\%, 2.0\%]$, whereas Magneto~1.4 degrades to $42\text{--}72\%$ and NXP~v7.2 falls from $9/10$ to $4/10$ accepted runs ($8.2\text{--}9.6\%$ error) before rejecting $10/10$ at $p_g \ge 5\%$. At $p_g = 5\%$, the one-sample lookahead buffer further lowers median error from $21.3\%$ (range/fit gate only) to $15.8\%$; at $p_g = 10\%$, consecutive glitches occur with probability $p_g^2 = 1\%$ and overwhelm any cold-start startup window.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[
+    group style={group size=2 by 1, horizontal sep=1.25cm},
+    width=0.47\textwidth, height=4.7cm,
+    grid=major, grid style={dashed, gray!25},
+    tick label style={font=\scriptsize},
+    label style={font=\scriptsize},
+    title style={font=\footnotesize\bfseries, yshift=-2pt},
+    legend style={font=\tiny, draw=gray!50, fill=white, fill opacity=0.9, inner sep=2pt}
+]
+% --- (a) Noise-bias sweep ---
+\nextgroupplot[
+    title={(a) Noise-Bias Removal Sweep ($N=2{,}000$)},
+    xlabel={Sensor noise $\sigma / B$ (\%)},
+    ylabel={Median 3D Vector RMS Error (\%)},
+    xmin=0, xmax=11.3, ymin=0, ymax=2.65,
+    xtick={0.5,2,4,6,8,10},
+    legend pos=north west
+]
+    \addplot[tricalblue, line width=1.2pt, mark=*, mark size=1.7pt] coordinates {
+        (0.5,0.056)(1.0,0.121)(2.0,0.255)(3.0,0.377)(5.0,0.549)(8.0,0.899)(10.0,1.345)
+    }; \addlegendentry{Hyper-accurate (full \textsc{TRICAL})}
+    \addplot[tricalteal, line width=1.05pt, dashed, mark=square*, mark size=1.5pt] coordinates {
+        (0.5,0.056)(1.0,0.122)(2.0,0.248)(3.0,0.394)(5.0,0.634)(8.0,1.264)(10.0,1.957)
+    }; \addlegendentry{Taubin only (no hyper term)}
+    \addplot[tricalamber, line width=1.05pt, dotted, mark=triangle*, mark size=1.6pt] coordinates {
+        (0.5,0.056)(1.0,0.123)(2.0,0.259)(3.0,0.381)(5.0,0.700)(8.0,1.278)(10.0,2.088)
+    }; \addlegendentry{Algebraic LS ($\lambda \equiv 0$)}
+    \addplot[tricalred, line width=1.0pt, dashdotted, mark=diamond*, mark size=1.6pt] coordinates {
+        (0.5,0.055)(1.0,0.120)(2.0,0.274)(3.0,0.395)(5.0,0.758)(8.0,1.482)(10.0,2.364)
+    }; \addlegendentry{Magneto 1.4 (Li--Griffiths)}
+    \draw[<->, tricalblue!90, line width=0.7pt] (axis cs:10.35,1.345) -- (axis cs:10.35,2.364);
+    \node[font=\tiny\bfseries, text=tricalblue, anchor=west, inner sep=1pt] at (axis cs:10.42,1.85) {$-43\%$};
+
+% --- (b) Glitch-rate sweep ---
+\nextgroupplot[
+    title={(b) Magnetic Glitch-Rate Sweep ($150\text{--}400\,\mu\text{T}$)},
+    xlabel={Per-sample glitch probability $p_g$ (\%)},
+    ylabel={Median 3D Vector RMS Error (\%)},
+    ymode=log, xmin=-0.3, xmax=10.5, ymin=0.05, ymax=260,
+    xtick={0,1,2,5,10},
+    ytick={0.1,1,10,100}, yticklabels={0.1,1,10,100},
+    legend pos=south east
+]
+    \addplot[tricalblue, line width=1.2pt, mark=*, mark size=1.7pt] coordinates {
+        (0.0,0.112)(0.5,0.093)(1.0,0.108)(2.0,0.161)(5.0,15.796)(10.0,95.459)
+    }; \addlegendentry{Full \textsc{TRICAL} v2}
+    \addplot[tricalteal, line width=1.0pt, dashed, mark=square*, mark size=1.4pt] coordinates {
+        (0.0,0.111)(0.5,0.089)(1.0,0.108)(2.0,0.161)(5.0,21.303)(10.0,109.779)
+    }; \addlegendentry{No 1-sample lookahead}
+    \addplot[tricalpurple, line width=1.0pt, dotted, mark=triangle*, mark size=1.6pt] coordinates {
+        (0.0,0.111)(0.5,104.118)(1.0,108.081)(2.0,117.830)(5.0,105.609)(10.0,107.133)
+    }; \addlegendentry{No outlier gating}
+    \addplot[tricalamber, line width=1.0pt, mark=otimes*, mark size=1.6pt] coordinates {
+        (0.0,0.377)(0.5,8.179)(1.0,9.587)(2.0,8.943)
+    }; \addlegendentry{NXP v7.2 (0/10 at $\ge 5\%$)}
+    \addplot[tricalred, line width=1.0pt, dashdotted, mark=diamond*, mark size=1.5pt] coordinates {
+        (0.0,0.114)(0.5,42.070)(1.0,45.175)(2.0,72.124)(5.0,52.668)(10.0,56.994)
+    }; \addlegendentry{Magneto 1.4}
+\end{groupplot}
+\end{tikzpicture}
+\caption{Component ablation sweeps ($10$-seed medians): (a)~second-order hyper-accurate bias correction reduces high-noise 3D error by $31\%$ over Taubin-only and $43\%$ over Li--Griffiths at $\sigma/B = 10\%$; (b)~range/fit gating prevents fourth-power outlier collapse across $p_g \le 2\%$, with one-sample lookahead providing additional resilience up to $p_g = 5\%$.}
+\label{fig:ablation}
+\end{figure}
+
+\paragraph{Prior decomposition and consistency-hold ablation.}
+\Cref{tab:prior_ablation} dissects the three-term prior \eqref{eq:prior_total} and consistency hold \eqref{eq:hold_h} across S1, S3 ($3.9\times$ bias), S4 (continuous yaw-only), S4b (a harder post-reboot test where a persisted converged state is loaded into a fresh instance and subjected to $2{,}000$ noisy yaw-only samples at $\sigma = 2.5\,\mu\text{T}$ with zero prior moment history), and S5 ($45^\circ$ cap). Removing the Cauchy-redescending bias factor ($\beta \equiv 1$) nearly doubles error on S3 ($0.239\%$ vs $0.125\%$). On S4b, disabling the consistency hold ($h \equiv 0$) increases post-reboot drift by $6.4\times$ ($3.803\%$ vs $0.594\%$), while disabling the prior altogether ($w \equiv 0$) triggers catastrophic $749\%$ collapse along the unobserved roll/pitch directions.
+
+\begin{table}[t]
+\centering
+\caption{Ablation of the three-term geometric prior and consistency hold (10-seed median 3D Vector RMS error \%). Scenario S4b tests persisted-state reboot followed by $2{,}000$ noisy ($\sigma=5\%$) yaw-only samples.}
+\label{tab:prior_ablation}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Variant} & \textbf{S1 (Clean)} & \textbf{S3 (3.9$\times$ Bias)} & \textbf{S4 (Cont.\ Yaw)} & \textbf{S4b (Reboot Yaw)} & \textbf{S5 (45$^\circ$ Cap)} \\
+\midrule
+\textbf{Full \textsc{TRICAL} v2} & \textbf{0.062\%} & \textbf{0.125\%} & \textbf{0.072\%} & \textbf{0.594\%} & \textbf{2.317\%} \\
+Fixed bias prior ($\beta \equiv 1$) & 0.062\% & 0.239\% & 0.072\% & 0.593\% & 2.719\% \\
+No consistency hold ($h \equiv 0$) & 0.062\% & 0.125\% & 0.072\% & 3.803\% & 2.317\% \\
+No geometric prior ($w \equiv 0$) & 0.062\% & 0.124\% & 0.078\% & 749.15\% & 3.099\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Long-duration streaming, precision conditioning, reference alignment, and variance calibration.}
+\Cref{tab:extra_studies} reports four additional validation studies: (i)~streaming $200{,}000$ continuous tumbling samples across the binary32 sum-halving threshold ($W_{\max} = 131{,}072$) confirms smooth convergence to $0.0058\%$ (\code{double}) and $0.0076\%$ (\code{float}) with bit-identical \code{NO\_LIBM} equivalence; (ii)~under low noise ($\sigma = 0.05\%\,B$) combined with a $5\times B$ hard-iron offset ($\vect{b} = (180, -140, 100)^\top\,\mu\text{T}$), exact binomial origin recentring keeps \code{float} ($0.0052\%$) essentially indistinguishable from \code{double} ($0.0050\%$); (iii)~sweeping reference-direction noise $\sigma_{\text{ref}}$ from $0^\circ$ to $20^\circ$ on a $15^\circ$ misalignment ($N=2{,}000$) shows $O(1/\sqrt{N})$ Wahba noise averaging, holding residual 3D angular error to $0.512^\circ$ even under $20^\circ$ reference jitter; and (iv)~evaluating \code{TRICAL\_estimate\_get\_ext} over $50$ Monte Carlo seeds confirms that \textsc{TRICAL}'s self-consistent noise estimate $\hat{\sigma}$ matches true $\sigma$ within $1.4\text{--}2.0\%$ and that propagated parameter standard deviations match empirical Monte Carlo standard deviations within $2\text{--}7\%$ for both bias (ratio $0.98\text{--}1.005$) and soft-iron scale entries (ratio $0.93$).
+
+\begin{table}[t]
+\centering
+\caption{Long-duration streaming stability (across \code{float} sum-halving at $W_{\max}=131{,}072$), low-noise/large-bias precision, reference-noise averaging ($15^\circ$ misalignment, $N=2{,}000$), and $50$-seed uncertainty calibration.}
+\label{tab:extra_studies}
+\scriptsize
+\begin{subtable}[t]{0.46\textwidth}
+\centering
+\caption{Streaming $200{,}000$ samples \& $0.05\%\sigma + 5\times$ bias ($E_{\text{vec}}$)}
+\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Checkpoint / Test} & \code{double} & \code{d+NL} & \code{float} & \code{f+NL} \\
+\midrule
+Stream $n=2{,}000$ & 0.0511\% & 0.0511\% & 0.0511\% & 0.0511\% \\
+Stream $n=20{,}000$ & 0.0163\% & 0.0163\% & 0.0158\% & 0.0158\% \\
+Stream $n=100{,}000$ & 0.0063\% & 0.0063\% & 0.0066\% & 0.0066\% \\
+Stream $n=150{,}000$ & 0.0060\% & 0.0060\% & 0.0072\% & 0.0072\% \\
+Stream $n=200{,}000$ & 0.0058\% & 0.0058\% & 0.0076\% & 0.0076\% \\
+\midrule
+$0.05\%\sigma + 5\times$ bias & 0.0050\% & 0.0050\% & 0.0052\% & 0.0052\% \\
+\bottomrule
+\end{tabular}
+\end{subtable}\hfill
+\begin{subtable}[t]{0.52\textwidth}
+\centering
+\caption{Wahba ref.\ noise sweep \& 50-seed variance calibration}
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}lcc|lccc@{}}
+\toprule
+$\sigma_{\text{ref}}$ & $E_{\text{vec}}$ & $E_{\text{ang}}$ & \textbf{Metric (50 seeds)} & \textbf{Emp.} & \textbf{Est.} & \textbf{Ratio} \\
+\midrule
+$0^\circ$ & 0.137\% & $0.066^\circ$ & S1 $\sigma$ ($\mu$T) & 0.250 & 0.245 & 0.98 \\
+$1^\circ$ & 0.150\% & $0.071^\circ$ & S1 Bias SD ($\mu$T) & 0.0105 & 0.0103 & 0.98 \\
+$2^\circ$ & 0.152\% & $0.076^\circ$ & S1 Scale SD & 0.00027 & 0.00025 & 0.93 \\
+$5^\circ$ & 0.305\% & $0.167^\circ$ & S2 $\sigma$ ($\mu$T) & 2.500 & 2.466 & 0.99 \\
+$10^\circ$ & 0.538\% & $0.306^\circ$ & S2 Bias SD ($\mu$T) & 0.1032 & 0.1037 & 1.00 \\
+$20^\circ$ & 0.897\% & $0.512^\circ$ & S2 Scale SD & 0.00271 & 0.00253 & 0.93 \\
+\bottomrule
+\end{tabular}
+\end{subtable}
+\end{table}
+
+\subsection{Embedded Memory Footprint and Execution Speed}
+\label{sec:embedded_eval}
+
+\paragraph{Embedded memory footprint (Cortex-M7 and Cortex-M4F).}
+All libraries were cross-compiled with Arm GNU Toolchain~14.3.1 (\code{arm-none-eabi-gcc} and \code{g++}) at size optimisation (\code{-Os}) with \code{-DNDEBUG}, \code{-fno-math-errno}, \code{-ffunction-sections}, \code{-fdata-sections}, \code{-fno-common}, and \code{-fstack-usage}, using \code{-std=c99} for C sources and \code{-std=gnu++17} with \code{-fno-exceptions} and \code{-fno-rtti} for C++ sources, targeting both Arm Cortex-M7 (\code{fpv5-d16}, hardware single- and double-precision FPU) and Arm Cortex-M4F (\code{fpv4-sp-d16}, single-precision FPU only). Linked Flash (\code{.text + .rodata} surviving \code{-Wl,-{}-gc-sections}), worst-case static call-chain stack (computed from \code{-fstack-usage} combined with the \code{objdump} call graph), peak heap allocation (instrumented via \code{ld -{}-wrap} hooks and global C++ \code{operator new} overrides), and external \code{libm} symbol imports are reported in \Cref{tab:footprint}.
+
+\begin{table}[t]
+\centering
+\caption{Embedded memory footprint on Arm Cortex-M7 (\code{fpv5-d16}) and Cortex-M4F (\code{fpv4-sp-d16}) compiled at \code{-Os}. Flash lists \code{-{}-gc-sections} linked library bytes (full un-GC'd \code{.o} bytes in parentheses).}
+\label{tab:footprint}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrrl@{}}
+\toprule
+\textbf{Library} & \textbf{Flash GC (Full)} & \textbf{Static} & \textbf{State} & \textbf{Max Stack} & \textbf{Peak Heap} & \textbf{\code{libm} Imports} \\
+ & \textbf{(bytes)} & \textbf{RAM} & \textbf{Struct} & \textbf{(call chain)} & \textbf{($N=500\,/\,2000$)} & \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{Arm Cortex-M7 (\code{-mcpu=cortex-m7 -mfpu=fpv5-d16 -mfloat-abi=hard -Os})}} \\
+\textbf{\textsc{TRICAL} v2 (\code{double})} & 12,856 (13,970) & 0 B & 840 B & 3,136 B & \textbf{0 B} (0 allocs) & none \\
+\textbf{\textsc{TRICAL} v2 (\code{double}, \code{NO\_LIBM})} & 13,318 (14,432) & 0 B & 840 B & 3,160 B & \textbf{0 B} (0 allocs) & \textbf{none} \\
+\textbf{\textsc{TRICAL} v2 (\code{float})} & 12,146 (13,256) & 0 B & \textbf{568 B} & 1,904 B & \textbf{0 B} (0 allocs) & none \\
+\textbf{\textsc{TRICAL} v2 (\code{float}, \code{NO\_LIBM})} & 12,390 (13,500) & 0 B & \textbf{568 B} & 1,912 B & \textbf{0 B} (0 allocs) & \textbf{none} \\
+\textsc{TRICAL} v1 (UKF) & 990 (1,180) & 0 B & 636 B & 896 B & 0 B (0 allocs) & none \\
+NXP Sensor Fusion v7.2 & 6,584 (11,166) & 0 B & 5,036 B & 172 B$^\dagger$ & 0 B (0 allocs) & \code{powf}, \code{tanf} \\
+ArduPilot \code{CompassCalibrator} & 8,906 (12,016) & 52 B & 264 B & 1,168 B & 4,620 B (321) & \code{cosf}, \code{sinf} \\
+Magneto~1.4 (Li--Griffiths) & 6,562 (6,966) & 0 B & 0 B$^\ddagger$ & 320 B & 40.8 / 160.8 KB & none \\
+\code{michal34512} (Li--Griffiths) & 5,492 (7,151) & 288 B & 0 B$^\ddagger$ & 408 B & 52.9 / 208.9 KB & \code{acos}, \code{atan2}, \code{cos}, \code{sin} \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{Arm Cortex-M4F (\code{-mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mfloat-abi=hard -Os})}} \\
+\textbf{\textsc{TRICAL} v2 (\code{double})} & 17,838 (19,082) & 0 B & 840 B & 3,264 B & \textbf{0 B} (0 allocs) & \code{sqrt} \\
+\textbf{\textsc{TRICAL} v2 (\code{double}, \code{NO\_LIBM})} & 18,366 (19,610) & 0 B & 840 B & 3,312 B & \textbf{0 B} (0 allocs) & \textbf{none} \\
+\textbf{\textsc{TRICAL} v2 (\code{float})} & 12,224 (13,352) & 0 B & \textbf{568 B} & 1,904 B & \textbf{0 B} (0 allocs) & none \\
+\textbf{\textsc{TRICAL} v2 (\code{float}, \code{NO\_LIBM})} & 12,472 (13,600) & 0 B & \textbf{568 B} & 1,912 B & \textbf{0 B} (0 allocs) & \textbf{none} \\
+\textsc{TRICAL} v1 (UKF) & 1,046 (1,236) & 0 B & 636 B & 904 B & 0 B (0 allocs) & \code{sqrt} \\
+NXP Sensor Fusion v7.2 & 6,668 (11,282) & 0 B & 5,036 B & 172 B$^\dagger$ & 0 B (0 allocs) & \code{powf}, \code{sqrt}, \code{tanf} \\
+ArduPilot \code{CompassCalibrator} & 8,968 (15,256) & 52 B & 264 B & 1,168 B & 4,620 B (321) & \code{cosf}, \code{roundf}, \code{sinf} \\
+Magneto~1.4 (Li--Griffiths) & 10,846 (11,442) & 0 B & 0 B$^\ddagger$ & 816 B & 40.8 / 160.8 KB & \code{sqrt} \\
+\code{michal34512} (Li--Griffiths) & 9,158 (11,889) & 288 B & 0 B$^\ddagger$ & 528 B & 52.9 / 208.9 KB & \code{acos}, \code{atan2}, \code{cos}, \code{sin}, \code{sqrt} \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\raggedright\scriptsize
+$^\dagger$NXP embeds its $10\times 10$ scratch matrices permanently in \code{struct MagCalibration} ($1{,}084\,\text{B}$) alongside \code{struct MagBuffer} ($3{,}952\,\text{B}$), trading $5{,}036\,\text{B}$ of permanent RAM for $172\,\text{B}$ of stack.
+$^\ddagger$Offline batch solvers require the caller to retain all $N$ raw samples in RAM ($24N\,\text{B}$ in \code{double}) in addition to the solver's own $O(N)$ heap allocations.
+\end{table}
+
+\textsc{TRICAL}~v2 requires $6.0\times$ less persistent RAM than NXP~v7.2 ($840\,\text{B}$ \code{double} / $568\,\text{B}$ \code{float} vs $5{,}036\,\text{B}$) and $5.9\times$ less combined RAM than ArduPilot ($4{,}936\,\text{B}$ including heap), with zero heap allocations. Temporary $10 \times 10$ solve matrices live strictly on the stack ($1.9\,\text{KB}$ \code{float} / $3.1\text{--}3.3\,\text{KB}$ \code{double}) and are reclaimed immediately upon return. With \code{TRICAL\_NO\_LIBM}, \textsc{TRICAL}~v2 is the only library with zero \code{libm} imports on Cortex-M4F even in \code{double} mode (adding only $+248\text{--}528\,\text{B}$ of Flash).
+
+\paragraph{Cycle-accurate Cortex-M4F and x86-64 execution speed.}
+Host x86-64 timings were measured on an Intel Xeon at $2.30\,\text{GHz}$ (\code{gcc}~13.3.0 with \code{-O3}, \code{-DNDEBUG}, and \code{-fno-math-errno}; median of $9$ trials). Bare-metal Arm Cortex-M4F execution was measured by compiling all libraries into a single bare-metal ELF with Arm GNU Toolchain~14.3.1 targeting Thumb-2 (\code{-mcpu=cortex-m4}, \code{-mthumb}) with hardware single-precision floating point (\code{-mfpu=fpv4-sp-d16}, \code{-mfloat-abi=hard}) at \code{-O2} (\code{-DNDEBUG}, \code{-fno-math-errno}), then running the Scenario~S1 dataset on QEMU \code{mps2-an386} (\code{-cpu cortex-m4}) instrumented with a custom Tiny Code Generator (TCG) plugin counting exact dynamically executed Thumb-2/FPv4-SP instructions and applying Arm Cortex-M4 Technical Reference Manual (DDI~0439B, Tables~3-1 and 7-1) zero-wait-state cycle weights (\code{vdiv.f32}/\code{vsqrt.f32} $= 14$ cycles, \code{vfma}/\code{vmla} $= 3$ cycles, \code{vadd}/\code{vmul} $= 1$ cycle, pipelined \code{ldr}/\code{str} $= 2/1$ cycles, \code{ldm}/\code{stm}/\code{push}/\code{pop} $= 1+K$ cycles, taken branches $= 2$ cycles, integer \code{sdiv}/\code{udiv} $= 7$ cycles) \cite{arm2010cortexm4trm}. Every library's on-target bias output ($b_x \approx 18.00\,\mu\text{T}$) was verified directly on QEMU. \Cref{tab:speed} and \Cref{fig:pareto} present the complete timing results and speed-versus-memory Pareto frontier.
+
+\begin{table}[t]
+\centering
+\caption{Execution speed on bare-metal Arm Cortex-M4F (\code{fpv4-sp-d16}, \code{-O2}, Arm TRM DDI~0439B cycle weights with $168\,\text{MHz}$ STM32F4 wall-clock equivalents) and host x86-64 (\code{-O3}, median of $9$ trials).}
+\label{tab:speed}
+\scriptsize
+\setlength{\tabcolsep}{3.4pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+ & \multicolumn{4}{c}{\textbf{Arm Cortex-M4F (TRM Cycles / Time @ 168 MHz)}} & \multicolumn{3}{c}{\textbf{Host x86-64 (\code{-O3})}} \\
+\cmidrule(lr){2-5} \cmidrule(lr){6-8}
+\textbf{Library} & \textbf{Single Fit} & \textbf{Cal.\ Apply} & \textbf{Update Rest} & \textbf{Update Tumble$^\S$} & \textbf{Single Fit} & \textbf{Apply} & \textbf{Rest / Tumble$^\S$} \\
+ & \textbf{($N=500\,/\,2000$)} & \textbf{(per samp.)} & \textbf{(per samp.)} & \textbf{(avg, incl.\ refits)} & \textbf{($N=500\,/\,2000$)} & \textbf{(ns)} & \textbf{(ns / samp.)} \\
+\midrule
+\textbf{\textsc{TRICAL} v2 (\code{float})} & \textbf{35.6k (0.212\,ms)} & \textbf{74 (0.44\,$\mu$s)} & \textbf{295 (1.76\,$\mu$s)} & 5,432 (32.3\,$\mu$s) & \textbf{3.08\,$\mu$s} ($O(1)$) & \textbf{5.46} & \textbf{10.2} / 467 \\
+\textbf{\textsc{TRICAL} v2 (\code{float}, \code{NL})} & \textbf{39.1k (0.232\,ms)} & \textbf{74 (0.44\,$\mu$s)} & 301 (1.79\,$\mu$s) & 5,924 (35.3\,$\mu$s) & 4.29\,$\mu$s ($O(1)$) & \textbf{5.46} & 11.3 / 641 \\
+\textbf{\textsc{TRICAL} v2 (\code{double})} & 555k (3.30\,ms) & \textbf{74 (0.44\,$\mu$s)} & \textbf{295 (1.76\,$\mu$s)} & 73.2k (436\,$\mu$s) & 3.37\,$\mu$s ($O(1)$) & \textbf{5.46} & 13.7 / 501 \\
+\textbf{\textsc{TRICAL} v2 (\code{double}, \code{NL})} & 680k (4.05\,ms) & \textbf{74 (0.44\,$\mu$s)} & 301 (1.79\,$\mu$s) & 88.5k (527\,$\mu$s) & 5.28\,$\mu$s ($O(1)$) & \textbf{5.46} & 11.3 / 756 \\
+\textsc{TRICAL} v1 (UKF) & N/A (per-step) & 77 (0.46\,$\mu$s) & 63.4k (377\,$\mu$s) & 63.5k (378\,$\mu$s) & N/A & 6.11 & 842 / 847 \\
+NXP Sensor Fusion v7.2 & 471k (2.80\,ms) & 100 (0.60\,$\mu$s) & 375 (2.23\,$\mu$s) & 2,950 (17.6\,$\mu$s) & 51.2\,$\mu$s (360-bin) & 19.81 & 27.0 / 143 \\
+ArduPilot \code{CompassCal} & 37.6M (224\,ms) & $\sim 75$ (inline) & N/A & N/A & 1,701\,$\mu$s (LM) & $\sim 5$ & N/A \\
+Magneto~1.4 (\code{double}) & 5.50M / 19.0M & caller & N/A & N/A & 47.7 / 184\,$\mu$s & N/A & N/A \\
+ & (32.7 / 113\,ms) & & & & & & \\
+\code{michal34512} (\code{double}) & 22.4M / 48.8M & 1,777 (10.6\,$\mu$s) & N/A & N/A & 433 / 698\,$\mu$s & 18.20 & N/A \\
+ & (133 / 291\,ms) & & & & & & \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\raggedright\scriptsize
+$^\S$Refit-cadence note: during the $2{,}000$-sample fast tumble on Cortex-M4F ($5{,}000$ on x86-64), \textsc{TRICAL}~v2 triggers a full refit every $8$ novel samples ($\approx 250$ full refits on M4F; novel-sample accumulation alone without refit takes only $1{,}166$ cycles / $6.94\,\mu\text{s}$ in \code{float} and $4{,}757$ cycles / $28.3\,\mu\text{s}$ in \code{double}), whereas NXP~v7.2 executes only $3$ refits total before waiting $12{,}000$ ticks.
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{loglogaxis}[
+    width=0.88\textwidth, height=6.4cm,
+    xlabel={Total Persistent + Peak Heap RAM (bytes, log scale)},
+    ylabel={Single Fit / Solve Time @ 168 MHz (ms, log scale)},
+    xmin=250, xmax=450000, ymin=0.11, ymax=1100,
+    xtick={500,1000,5000,10000,50000,200000},
+    xticklabels={500\,B,1\,KB,5\,KB,10\,KB,50\,KB,200\,KB},
+    ytick={0.2,1,5,25,100,500},
+    yticklabels={0.2,1,5,25,100,500},
+    grid=major, grid style={dashed, gray!25},
+    tick label style={font=\scriptsize},
+    label style={font=\footnotesize}
+]
+    % 1 kHz real-time frame budget reference line
+    \addplot[tricalteal!70, dashed, line width=0.8pt] coordinates {(250,1.0)(450000,1.0)};
+    \node[font=\tiny, text=tricalteal!90!black, anchor=south east] at (axis cs:420000,1.08) {$1\,\text{kHz}$ control-loop frame ($1.0\,\text{ms}$)};
+
+    % Desirable bottom-left region hint in open upper-left corner
+    \node[font=\tiny\itshape, text=tricalblue!85, anchor=north west] at (axis cs:285,820) {$\swarrow$ Faster \& lower RAM (Pareto optimal)};
+
+    % TRICAL v2 float & float NO_LIBM
+    \addplot[only marks, mark=*, mark size=3.0pt, tricalblue] coordinates {(568,0.212)};
+    \node[font=\scriptsize\bfseries, text=tricalblue, anchor=west] at (axis cs:700,0.175) {\textsc{TRICAL} v2 (\code{float}): 0.212\,ms, 568\,B};
+
+    \addplot[only marks, mark=o, mark size=3.0pt, line width=0.9pt, tricalteal] coordinates {(568,0.232)};
+    \draw[tricalteal!70, line width=0.5pt] (axis cs:595,0.255) -- (axis cs:700,0.36);
+    \node[font=\scriptsize, text=tricalteal, anchor=west] at (axis cs:700,0.39) {\textsc{TRICAL} v2 (\code{float}, \code{NO\_LIBM}): 0.232\,ms};
+
+    % TRICAL v2 double & double NO_LIBM
+    \addplot[only marks, mark=square*, mark size=2.6pt, tricalblue!75] coordinates {(840,3.30)};
+    \draw[tricalblue!65, line width=0.5pt] (axis cs:890,3.55) -- (axis cs:1080,5.2);
+    \node[font=\scriptsize, text=tricalblue!90!black, anchor=west] at (axis cs:1080,5.6) {\textsc{TRICAL} v2 (\code{double}): 3.30\,ms, 840\,B};
+
+    \addplot[only marks, mark=square, mark size=2.6pt, line width=0.85pt, tricalteal!80] coordinates {(840,4.05)};
+    \draw[tricalteal!70, line width=0.5pt] (axis cs:870,4.55) -- (axis cs:1080,11.6);
+    \node[font=\scriptsize, text=tricalteal!90!black, anchor=west] at (axis cs:1080,12.8) {\textsc{TRICAL} v2 (\code{double}, \code{NO\_LIBM}): 4.05\,ms};
+
+    % NXP v7.2
+    \addplot[only marks, mark=triangle*, mark size=3.2pt, tricalamber] coordinates {(5036,2.80)};
+    \node[font=\scriptsize, text=tricalamber!90!black, anchor=west] at (axis cs:6200,2.65) {NXP v7.2: 2.80\,ms, 5.0\,KB};
+
+    % ArduPilot (static 52 + state 264 + heap 4620 = 4936 B)
+    \addplot[only marks, mark=pentagon*, mark size=3.0pt, tricalslate] coordinates {(4936,223.8)};
+    \node[font=\scriptsize, text=tricalslate, anchor=east] at (axis cs:4100,223.8) {ArduPilot LM: 224\,ms, 4.9\,KB};
+
+    % Magneto 1.4 (N=500: 40.8KB heap; N=2000: 160.8KB heap)
+    \addplot[only marks, mark=diamond*, mark size=3.0pt, tricalred] coordinates {(41779,32.7)(164659,113.4)};
+    \draw[tricalred!70, dashed, ->] (axis cs:46500,35.5) -- (axis cs:148000,102);
+    \node[font=\scriptsize, text=tricalred, anchor=east] at (axis cs:33500,32.7) {Magneto 1.4 ($N=500$: 32.7\,ms, 41\,KB)};
+    \draw[tricalred!65, line width=0.5pt] (axis cs:170000,102) -- (axis cs:205000,66);
+    \node[font=\scriptsize, text=tricalred, anchor=north east, align=right] at (axis cs:420000,64) {Magneto 1.4 ($N=2000$)\\113\,ms, 161\,KB};
+
+    % michal34512 (N=500: 54.2KB + 288B; N=2000: 213.9KB + 288B)
+    \addplot[only marks, mark=x, mark size=3.5pt, line width=1.1pt, tricalpurple] coordinates {(54458,133.1)(214202,290.5)};
+    \draw[tricalpurple!70, dashed, ->] (axis cs:62000,145) -- (axis cs:192000,272);
+    \node[font=\scriptsize, text=tricalpurple, anchor=east] at (axis cs:44000,128) {\code{michal34512} ($N=500$)};
+    \node[font=\scriptsize, text=tricalpurple, anchor=south east] at (axis cs:420000,380) {\code{michal34512} ($N=2000$: 291\,ms, 209\,KB)};
+\end{loglogaxis}
+\end{tikzpicture}
+\caption{Arm Cortex-M4F (\code{fpv4-sp-d16}, $168\,\text{MHz}$, \code{-O2}) single-solve latency versus persistent plus peak heap RAM (log-log scale). \textsc{TRICAL}~v2 (\code{float}) dominates the Pareto frontier by $13\text{--}1{,}370\times$ in solve speed and $8.9\text{--}368\times$ in memory while fitting comfortably inside a $1\,\text{kHz}$ ($1.0\,\text{ms}$) flight-control frame (batch solver RAM plots solver heap only, excluding caller raw-sample storage).}
+\label{fig:pareto}
+\end{figure}
+
+Three hardware-level findings emerge from \Cref{tab:speed} and \Cref{fig:pareto}:
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+    \item \emph{Single-precision mode unlocks sub-millisecond Cortex-M4F refitting:} Because Cortex-M4F lacks hardware double-precision instructions, switching \code{TRICAL\_WIDE\_TYPE} from \code{double} to \code{float} cuts full-refit latency by $15.6\times$ ($35{,}617$ vs $554{,}687$ cycles; $0.212\,\text{ms}$ vs $3.30\,\text{ms}$ at $168\,\text{MHz}$) and novel-sample accumulation by $4.1\times$ ($1{,}166$ vs $4{,}757$ cycles) while retaining identical accuracy across S1--S7 (\Cref{tab:accuracy}). At $0.212\,\text{ms}$, a full ellipsoid refit executes directly inside a $1\,\text{kHz}$ control loop without offloading to a low-priority thread.
+    \item \emph{Severe soft-float penalty of \code{double}-only batch solvers on M4F:} While Magneto~1.4 ($184\,\mu\text{s}$) and \code{michal34512} ($698\,\mu\text{s}$) benefit from hardware SIMD on x86-64, software \code{double} emulation on Cortex-M4F pushes them to $113\,\text{ms}$ and $291\,\text{ms}$ at $N=2{,}000$ ($535\times$ and $1{,}371\times$ slower than \textsc{TRICAL}~v2 \code{float}). Even \textsc{TRICAL}~v2 in \code{double} mode ($3.30\,\text{ms}$) finishes $34\times$ faster than Magneto~1.4, $68\times$ faster than ArduPilot's LM session ($224\,\text{ms}$), and $88\times$ faster than \code{michal34512}, while keeping its calibration hot path ($74$ cycles) and stationary update ($295$ cycles) $100\%$ single-precision.
+    \item \emph{Low overhead of \code{TRICAL\_NO\_LIBM}:} Removing \code{-lm} entirely adds only $+9.6\%$ ($+20\,\mu\text{s}$) to a Cortex-M4F \code{float} refit ($0.232\,\text{ms}$ vs $0.212\,\text{ms}$) and $+22.6\%$ to a \code{double} refit ($4.05\,\text{ms}$ vs $3.30\,\text{ms}$), with zero overhead on calibration application ($74$ cycles).
+\end{enumerate}
+
+%==============================================================================
+\section{Discussion and Limitations}
+\label{sec:discussion}
+%==============================================================================
+
+To support principled engineering deployment, we highlight five limitations and operational trade-offs of \textsc{TRICAL}~v2:
+
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+    \item \emph{Static local field magnitude and time-varying disturbances:} Like all ellipsoid-based calibrators, \textsc{TRICAL} assumes that the underlying ambient field magnitude $B$ is constant across the accumulated trajectory and that distortions are linear and time-invariant. Continuous time-varying magnetic interference (such as uncompensated high-current ESC motor wiring correlated with throttle, or ferromagnetic hysteresis) violates \eqref{eq:forward_model}; in such environments, \textsc{TRICAL}'s self-consistent noise estimator $\hat{\sigma}$ rises monotonically, providing a direct online diagnostic signal (via \code{TRICAL\_noise\_estimate\_get}) that callers or downstream orientation filters such as VQF \cite{laidig2023vqf} can monitor. Permanent step changes in hard-iron environment are handled automatically by the $64$-sample fit-gate override and $256$-sample multi-location restart (\Cref{sec:gating}).
+    \item \emph{Early cold-start glitch window ($W < 16$):} As seen in the upper quartile of Scenario~S6 (\Cref{tab:accuracy}, \Cref{fig:convergence}(d)), the calibrated-norm fit gate \eqref{eq:fit_gate} cannot activate until $W \ge 16$ accepted samples exist to form a meaningful ellipsoid. If a severe magnetic spike (falling inside the initial $8\,s_0$ range gate) occurs among the very first $15$ cold-start samples—especially back-to-back with another off-cell sample so it passes the one-sample lookahead—it enters the sufficient statistics permanently and slows recovery. In applications expecting hostile magnetic interference immediately upon power-up, integrators should either seed \code{instance.state} from a persisted factory/prior calibration (enabling immediate fit-gate protection once $W \ge 16$ around the prior) or pair \textsc{TRICAL} with a brief pre-calibration magnetic-disturbance detector.
+    \item \emph{Selection of \code{TRICAL\_WIDE\_TYPE} (\code{double} vs \code{float}):} On MCUs with a double-precision FPU (Cortex-M7 \code{fpv5-d16}, Cortex-R, RISC-V RV64D), \code{double} should always be preferred: it adds only $272\,\text{B}$ of state RAM and avoids sum halving altogether. On single-precision-only MCUs (Cortex-M4F \code{fpv4-sp-d16}, Cortex-M33), \code{float} delivers a $15.6\times$ refit speedup and $40\%$ stack reduction with negligible accuracy penalty down to $\sigma/B \approx 0.05\%$ (\Cref{tab:extra_studies}). If full \code{double} conditioning is required on M4F, raising \code{TRICAL\_REFIT\_INTERVAL} (e.g., from $8$ to $64$) scales amortized tumbling CPU usage down by $8\times$.
+    \item \emph{Stack vs.\ permanent RAM trade-off:} Unlike NXP~v7.2, which keeps scratch matrices permanently inside its $5.0\,\text{KB}$ state struct, \textsc{TRICAL}~v2 allocates temporary fit and Jacobian arrays on the call stack ($1.9\,\text{KB}$ \code{float} / $3.3\,\text{KB}$ \code{double}, peaking inside \code{TRICAL\_estimate\_get\_ext}). Integrators on RTOS tasks with tight per-thread stacks should invoke \code{TRICAL\_estimate\_get\_ext} from a background telemetry task rather than a shallow interrupt service routine.
+    \item \emph{Applicability to tri-axial accelerometers:} Because \eqref{eq:forward_model}--\eqref{eq:quadric} applies to any constant-norm tri-axial vector field, \textsc{TRICAL} calibrates strapdown MEMS accelerometers directly by setting $B = 9.80665\,\text{m/s}^2$ (or $1\,g$) and passing only quasi-static readings (gated externally via a rest detector such as the gyroscope/accelerometer stillness criterion in \cite{tedaldi2014robust,laidig2023vqf}) to \code{TRICAL\_estimate\_update}.
+\end{enumerate}
+
+%==============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+%==============================================================================
+
+We presented \textsc{TRICAL}~(v2), a real-time, constant-memory, zero-allocation calibration and reference-alignment algorithm for tri-axial field sensors. By compressing arbitrary-length measurement streams into $35$ order-independent fourth-order monomial sums (with exact binomial origin recentring and binary32 sum halving), \textsc{TRICAL} achieves the statistical efficiency of offline hyper-accurate Taubin/Kanatani ellipsoid estimation while executing in strictly bounded $O(1)$ time and $568\text{--}840\,\text{B}$ of persistent RAM. Its rank-structured three-term geometric prior, Cauchy-redescending bias attenuation, misfit-gated consistency hold, prior-pull-guarded noise estimator, spatial cell gating with one-sample lookahead, and closed-form Wahba polar alignment address the principal failure modes of real-world embedded operation—high measurement noise, multi-field-norm hard-iron offsets, partial spherical coverage, prolonged single-axis motion, transient magnetic glitches, and mounting misalignments.
+
+Extensive empirical evaluation against five open-source C/C++ libraries demonstrates that \textsc{TRICAL} matches or surpasses offline double-precision batch solvers across seven challenging regimes while running $13\text{--}1{,}370\times$ faster per fit on an Arm Cortex-M4F microcontroller ($0.212\,\text{ms}$ per full single-precision refit, $74$ cycles per calibration apply), requiring zero heap allocation and zero \code{libm} dependencies under \code{TRICAL\_NO\_LIBM}, and achieving $100\%$ statement, branch, and MC/DC coverage under DO-178C DAL~A pre-qualification verification.
+
+%==============================================================================
+% BIBLIOGRAPHY
+%==============================================================================
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+%==============================================================================
+% APPENDIX A
+%==============================================================================
+\appendix
+\section{Monomial Mapping, Sparse Taubin Matrix, Ellipsoid Extraction, and Default Parameters}
+\label{app:tables}
+
+To ensure complete mathematical reproducibility without inspecting the source repository, this appendix tabulates the exact $35$-monomial ordering, the $10 \times 10$ symmetric index map $\mathrm{idx}(i,j)$, all $30$ sparse upper-triangular terms of the Taubin matrix $\mat{N}_T$, the closed-form quadric-to-ellipsoid extraction criteria, and every compile-time tuning parameter in \code{src/fit.h}.
+
+\subsection{35-Monomial Ordering and Moment Matrix Index Map}
+
+The $35$ trivariate monomials $S_k = \sum_{n=1}^W x_n^a y_n^b z_n^c$ ($a+b+c \le 4$) are indexed in graded lexicographic order by total degree:
+\begin{align*}
+    \text{deg } 0 &: \; S_0 = 1, \\
+    \text{deg } 1 &: \; S_{1..3} = (x,\; y,\; z), \\
+    \text{deg } 2 &: \; S_{4..9} = (x^2,\; xy,\; xz,\; y^2,\; yz,\; z^2), \\
+    \text{deg } 3 &: \; S_{10..19} = (x^3,\; x^2y,\; x^2z,\; xy^2,\; xyz,\; xz^2,\; y^3,\; y^2z,\; yz^2,\; z^3), \\
+    \text{deg } 4 &: \; S_{20..34} = (x^4,\; x^3y,\; x^3z,\; x^2y^2,\; x^2yz,\; x^2z^2,\; xy^3,\; xy^2z,\; xyz^2,\; xz^3,\; y^4,\; y^3z,\; y^2z^2,\; yz^3,\; z^4).
+\end{align*}
+Given basis multipliers $\vect{c} = (1,1,1,2,2,2,2,2,2,1)^\top$, each entry $M_{ij} = \frac{c_i c_j}{W} S_{\mathrm{idx}(i,j)}$ and basis mean $\bar{\xi}_i = \frac{c_i}{W} S_{\mathrm{idx}(i,9)}$ uses the symmetric table $\mathrm{idx}(i,j)$ in \Cref{tab:mindex}.
+
+\begin{table}[htbp]
+\centering
+\caption{Symmetric $10 \times 10$ monomial index map $\mathrm{idx}(i,j)$ (\code{TRICAL\_M\_INDEX}) relating $\vect{\xi}(\vect{x})\vect{\xi}(\vect{x})^\top$ to the $35$ stored sums $S_0,\dots,S_{34}$. Row/column indices $0\text{--}9$ correspond to $(x^2, y^2, z^2, 2yz, 2xz, 2xy, 2x, 2y, 2z, 1)$.}
+\label{tab:mindex}
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}c|rrrrrrrrrr@{}}
+\toprule
+$i \setminus j$ & $0\,(x^2)$ & $1\,(y^2)$ & $2\,(z^2)$ & $3\,(2yz)$ & $4\,(2xz)$ & $5\,(2xy)$ & $6\,(2x)$ & $7\,(2y)$ & $8\,(2z)$ & $9\,(1)$ \\
+\midrule
+$0\,(x^2)$ & 20 & 23 & 25 & 24 & 22 & 21 & 10 & 11 & 12 & 4 \\
+$1\,(y^2)$ & 23 & 30 & 32 & 31 & 27 & 26 & 13 & 16 & 17 & 7 \\
+$2\,(z^2)$ & 25 & 32 & 34 & 33 & 29 & 28 & 15 & 18 & 19 & 9 \\
+$3\,(2yz)$ & 24 & 31 & 33 & 32 & 28 & 27 & 14 & 17 & 18 & 8 \\
+$4\,(2xz)$ & 22 & 27 & 29 & 28 & 25 & 24 & 12 & 14 & 15 & 6 \\
+$5\,(2xy)$ & 21 & 26 & 28 & 27 & 24 & 23 & 11 & 13 & 14 & 5 \\
+$6\,(2x)$  & 10 & 13 & 15 & 14 & 12 & 11 &  4 &  5 &  6 & 1 \\
+$7\,(2y)$  & 11 & 16 & 18 & 17 & 14 & 13 &  5 &  7 &  8 & 2 \\
+$8\,(2z)$  & 12 & 17 & 19 & 18 & 15 & 14 &  6 &  8 &  9 & 3 \\
+$9\,(1)$   &  4 &  7 &  9 &  8 &  6 &  5 &  1 &  2 &  3 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Sparse 30-Term Taubin Normalisation Matrix}
+
+The Jacobian $\mat{J}(\vect{x}) = \partial\vect{\xi}/\partial\vect{x} \in \R^{10 \times 3}$ has rows $(2x,0,0)$, $(0,2y,0)$, $(0,0,2z)$, $(0,2z,2y)$, $(2z,0,2x)$, $(2y,2x,0)$, $(2,0,0)$, $(0,2,0)$, $(0,0,2)$, $(0,0,0)$. Consequently, $\mat{N}_T = \frac{1}{W}\sum \mat{J}(\vect{x}_k)\mat{J}(\vect{x}_k)^\top$ is symmetric with zero last row/column and is constructed directly from $\bar{\vect{\xi}}$ by summing the $30$ upper-triangular triples $(i, j, \alpha\,\bar{\xi}_m)$ listed in \Cref{tab:nterms} (with symmetric contributions to $(j,i)$ when $i \ne j$).
+
+\begin{table}[htbp]
+\centering
+\caption{Complete 30-term sparse upper-triangular expansion of $\mat{N}_T = \frac{1}{W}\sum \mat{J}\mat{J}^\top$ (\code{TRICAL\_N\_TERMS}). Each entry adds $\alpha\,\bar{\xi}_m$ to $(N_T)_{ij}$ (and to $(N_T)_{ji}$ for $i \ne j$). Entries $(3,3)$, $(4,4)$, and $(5,5)$ receive two terms each.}
+\label{tab:nterms}
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}cccc|cccc|cccc|cccc|cccc@{}}
+\toprule
+$i$ & $j$ & $m$ & $\alpha$ & $i$ & $j$ & $m$ & $\alpha$ & $i$ & $j$ & $m$ & $\alpha$ & $i$ & $j$ & $m$ & $\alpha$ & $i$ & $j$ & $m$ & $\alpha$ \\
+\midrule
+0 & 0 & 0 & 4 & 1 & 5 & 5 & 2 & 3 & 3 & 1 & 4 & 4 & 4 & 0 & 4 & 5 & 5 & 1 & 4 \\
+0 & 4 & 4 & 2 & 1 & 7 & 7 & 2 & 3 & 3 & 2 & 4 & 4 & 4 & 2 & 4 & 5 & 6 & 7 & 2 \\
+0 & 5 & 5 & 2 & 2 & 2 & 2 & 4 & 3 & 4 & 5 & 2 & 4 & 5 & 3 & 2 & 5 & 7 & 6 & 2 \\
+0 & 6 & 6 & 2 & 2 & 3 & 3 & 2 & 3 & 5 & 4 & 2 & 4 & 6 & 8 & 2 & 6 & 6 & 9 & 4 \\
+1 & 1 & 1 & 4 & 2 & 4 & 4 & 2 & 3 & 7 & 8 & 2 & 4 & 8 & 6 & 2 & 7 & 7 & 9 & 4 \\
+1 & 3 & 3 & 2 & 2 & 8 & 8 & 2 & 3 & 8 & 7 & 2 & 5 & 5 & 0 & 4 & 8 & 8 & 9 & 4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Closed-Form Ellipsoid Extraction and Parameter Reference}
+
+Given unit quadric $\vect{\theta} \in \mathbb{S}^9$, set $s = -1$ if $\theta_0 + \theta_1 + \theta_2 < 0$ else $s = +1$, form symmetric $\mat{G} = s\big[\begin{smallmatrix}\theta_0&\theta_5&\theta_4\\\theta_5&\theta_1&\theta_3\\\theta_4&\theta_3&\theta_2\end{smallmatrix}\big]$, $\vect{q} = s(\theta_6,\theta_7,\theta_8)^\top$, and $q_0 = s\theta_9$. Compute the $3 \times 3$ symmetric eigendecomposition $\mat{G} = \mat{V}\diag(\mu_1,\mu_2,\mu_3)\mat{V}^\top$ via 12-sweep cyclic Jacobi. Define $\tilde{\vect{q}} = \mat{V}^\top\vect{q}$ and $\rho = -q_0 + \sum_{i=1}^3 \tilde{q}_i^2/\mu_i$. The quadric is accepted as a valid calibration ellipsoid if and only if: (i)~$\mu_{\min} > 0$ and $\mu_{\max} \le 64\,\mu_{\min}$ (axis ratio $\le 8$), (ii)~$\rho > 0$ is finite, (iii)~centre $\vect{c} = -\mat{V}(\tilde{\vect{q}} \oslash \vect{\mu})$ is finite, and (iv)~every principal gain $d_i = \sqrt{\mu_i/\rho}$ satisfies $0.125 < d_i < 8.0$. Upon acceptance, $\tilde{\mat{A}} = \mat{V}\diag(d_1,d_2,d_3)\mat{V}^\top$ is exactly symmetric positive definite. \Cref{tab:params} catalogues all compile-time defaults defined in \code{src/fit.h}.
+
+\begin{table}[htbp]
+\centering
+\caption{Complete compile-time parameter reference in \code{src/fit.h}. Every macro can be overridden via compiler flags (\code{-DTRICAL\_...}) without editing source code.}
+\label{tab:params}
+\scriptsize
+\begin{tabularx}{\textwidth}{@{}ll>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Macro (\code{src/fit.h})} & \textbf{Default} & \textbf{Role and Physical Interpretation} \\
+\midrule
+\code{TRICAL\_GATE} / \code{GATE\_NOISE} & $0.1$ / $8.0$ & Spatial cell radius $g = \max(0.1,\,8\hat{\sigma}_x)\,s_0$ \\
+\code{TRICAL\_GATE\_AVERAGE} / \code{CELL\_QUOTA} & $8$ / $64$ & Samples averaged per cell centre; base per-cell quota (scaled with $g$) \\
+\code{TRICAL\_REFIT\_MIN\_COUNT} / \code{FRACTION} / \code{INTERVAL} & $9$ / $16$ / $8$ & Minimum $W$ to fit; cadence $n_{\text{pend}} \ge \min(8, \lfloor W/16 \rfloor)$ on cell change \\
+\code{TRICAL\_COUNT\_MAX} & $0$ (\code{dbl}) / $131{,}072$ (\code{flt}) & Exact binary32 sum-halving threshold ($2^{17}$) \\
+\code{TRICAL\_PRIOR\_BASE} / \code{GROWTH} / \code{BIAS\_RANGE} & $300$ / $20$ / $0.5$ & Base prior stiffness, $O(\sqrt{W})$ floor, Cauchy bias scale $r_b$ \\
+\code{TRICAL\_PRIOR\_HOLD} / \code{HOLD\_EXCESS} & $400$ / $0.25$ & Consistency-hold boost and fractional excess misfit scale \\
+\code{TRICAL\_PRIOR\_ROUNDING} / \code{HOLD\_ROUNDING} & $8.0$ / $64.0$ & Floating-point rounding floors protecting single-precision sums \\
+\code{TRICAL\_PRIOR\_RECENTRE} / \code{RECENTRE\_LIMIT} & $0.2$ / $4$ & Distance threshold and iteration cap for size-term re-anchoring \\
+\code{TRICAL\_NOISE\_INITIAL\_MIN} / \code{MAX} & $0.03$ / $0.05$ & Warmup clamp on assumed normalised noise ($W < 16$) \\
+\code{TRICAL\_NOISE\_MIN\_COUNT} / \code{FLOOR} / \code{MAX} & $16$ / $10^{-4}$ / $0.1$ & Minimum $W$ and bounds for online noise estimation $\hat{\sigma}_x$ \\
+\code{TRICAL\_CORRECTION\_MAX} / \code{REPEAT} & $10^{-2}$ / $0.5$ & Upper cap on $\lambda$ and threshold to repeat renormalisation once \\
+\code{TRICAL\_NOISE\_RAISE} / \code{WEAKER} / \code{MISFIT} & $1.05$ / $0.1$ / $0.1$ & Upward noise revision threshold, prior weakening $\epsilon$, pull-test ratio \\
+\code{TRICAL\_ROTATION\_PRIOR} / \code{TRICAL\_RECENTRE} & $10^{-3}$ / $1.5$ & Wahba profile prior $\alpha_R$; origin binomial-shift threshold \\
+\code{TRICAL\_RANGE} / \code{OUTLIER\_RANGE} / \code{MIN\_COUNT} & $8.0$ / $4.0$ / $16$ & Initial ($8\,s_0$) and adaptive ($4(1+r_{\text{rms}})s_0$) range gates \\
+\code{TRICAL\_OUTLIER\_NOISE} / \code{FIT} / \code{RUN} & $8.0$ / $0.25$ / $64$ & Calibrated-norm fit gate $f_{\text{gate}}$ and multi-location override run \\
+\code{TRICAL\_REJECT\_LIMIT} & $256$ & Multi-location range-rejection run triggering accumulator restart \\
+\code{TRICAL\_AXIS\_RATIO\_MAX} / \code{SIZE\_MIN} / \code{SIZE\_MAX} & $8.0$ / $0.125$ / $8.0$ & Ellipsoid geometric acceptance limits \\
+\code{TRICAL\_FIT\_ATTEMPTS} / \code{PRIOR\_STEP} / \code{BUDGET} / \code{PROBE} & $5$ / $8.0$ / $24$ / $10^4$ & Fallback ladder attempts, boost step, max Cholesky factorisations, probe weight \\
+\code{TRICAL\_SHIFT} / \code{SHIFT\_MAX} / \code{ITERATIONS\_MIN..MAX} & $10^{-6}$ ($10^{-4}$ \code{flt}) / $1.0$ / $3\text{--}12$ & Cholesky diagonal shift range and inverse-iteration bounds \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}

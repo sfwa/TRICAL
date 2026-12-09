@@ -1,0 +1,260 @@
+\begin{thebibliography}{35}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Vasconcelos et~al.(2011)Vasconcelos, Elkaim, Silvestre, Oliveira, and
+  Cardeira]{vasconcelos2011geometric}
+Jos{\'e}~F. Vasconcelos, Gabriel Elkaim, Carlos Silvestre, Paulo Oliveira, and
+  Bruno Cardeira.
+\newblock Geometric approach to strapdown magnetometer calibration in sensor
+  frame.
+\newblock \emph{IEEE Transactions on Aerospace and Electronic Systems},
+  47\penalty0 (2):\penalty0 1293--1306, 2011.
+\newblock \doi{10.1109/TAES.2011.5751259}.
+
+\bibitem[Kok and Sch{\"o}n(2016)]{kok2016magnetometer}
+Manon Kok and Thomas~B. Sch{\"o}n.
+\newblock Magnetometer calibration using inertial sensors.
+\newblock \emph{IEEE Sensors Journal}, 16\penalty0 (14):\penalty0 5679--5689,
+  2016.
+\newblock \doi{10.1109/JSEN.2016.2569160}.
+\newblock arXiv:1601.05257.
+
+\bibitem[Laidig and Seel(2023)]{laidig2023vqf}
+Daniel Laidig and Thomas Seel.
+\newblock {VQF}: Highly accurate {IMU} orientation estimation with bias
+  estimation and magnetic disturbance rejection.
+\newblock \emph{Information Fusion}, 91:\penalty0 187--204, 2023.
+\newblock \doi{10.1016/j.inffus.2022.10.014}.
+\newblock arXiv:2203.17024.
+
+\bibitem[Merayo et~al.(2000)Merayo, Brauer, Primdahl, Petersen, and
+  Nielsen]{merayo2000scalar}
+Jos{\'e} M.~G. Merayo, Peter Brauer, Fritz Primdahl, John~R. Petersen, and
+  Otto~V. Nielsen.
+\newblock Scalar calibration of vector magnetometers.
+\newblock \emph{Measurement Science and Technology}, 11\penalty0 (2):\penalty0
+  120--132, 2000.
+\newblock \doi{10.1088/0957-0233/11/2/304}.
+
+\bibitem[Gebre-Egziabher et~al.(2006)Gebre-Egziabher, Elkaim, Powell, and
+  Parkinson]{gebre2006calibration}
+Demoz Gebre-Egziabher, Gabriel~H. Elkaim, J.~David Powell, and Bradford~W.
+  Parkinson.
+\newblock Calibration of strapdown magnetometers in magnetic field domain.
+\newblock \emph{Journal of Aerospace Engineering}, 19\penalty0 (2):\penalty0
+  87--102, 2006.
+\newblock \doi{10.1061/(ASCE)0893-1321(2006)19:2(87)}.
+
+\bibitem[Foster and Elkaim(2008)]{foster2008extension}
+Christopher~C. Foster and Gabriel~H. Elkaim.
+\newblock Extension of a two-step calibration methodology to include
+  nonorthogonal sensor axes.
+\newblock \emph{IEEE Transactions on Aerospace and Electronic Systems},
+  44\penalty0 (3):\penalty0 1070--1078, 2008.
+\newblock \doi{10.1109/TAES.2008.4655364}.
+
+\bibitem[Renaudin et~al.(2010)Renaudin, Afzal, and
+  Lachapelle]{renaudin2010complete}
+Val{\'e}rie Renaudin, Muhammad~Haris Afzal, and G{\'e}rard Lachapelle.
+\newblock Complete triaxis magnetometer calibration in the magnetic domain.
+\newblock \emph{Journal of Sensors}, 2010:\penalty0 967245, 2010.
+\newblock \doi{10.1155/2010/967245}.
+
+\bibitem[Alonso and Shuster(2002{\natexlab{a}})]{alonso2002complete}
+Roberto Alonso and Malcolm~D. Shuster.
+\newblock Complete linear attitude-independent magnetometer calibration.
+\newblock \emph{Journal of the Astronautical Sciences}, 50\penalty0
+  (4):\penalty0 477--490, 2002{\natexlab{a}}.
+\newblock \doi{10.1007/BF03546249}.
+
+\bibitem[Taubin(1991)]{taubin1991estimation}
+Gabriel Taubin.
+\newblock Estimation of planar curves, surfaces, and nonplanar space curves
+  defined by implicit equations with applications to edge and range image
+  segmentation.
+\newblock \emph{IEEE Transactions on Pattern Analysis and Machine
+  Intelligence}, 13\penalty0 (11):\penalty0 1115--1138, 1991.
+\newblock \doi{10.1109/34.103273}.
+
+\bibitem[Fitzgibbon et~al.(1999)Fitzgibbon, Pilu, and
+  Fisher]{fitzgibbon1999direct}
+Andrew Fitzgibbon, Maurizio Pilu, and Robert~B. Fisher.
+\newblock Direct least square fitting of ellipses.
+\newblock \emph{IEEE Transactions on Pattern Analysis and Machine
+  Intelligence}, 21\penalty0 (5):\penalty0 476--480, 1999.
+\newblock \doi{10.1109/34.765658}.
+
+\bibitem[Alonso and Shuster(2002{\natexlab{b}})]{alonso2002twostep}
+Roberto Alonso and Malcolm~D. Shuster.
+\newblock {TWOSTEP}: A fast robust algorithm for attitude-independent
+  magnetometer-bias determination.
+\newblock \emph{Journal of the Astronautical Sciences}, 50\penalty0
+  (4):\penalty0 433--451, 2002{\natexlab{b}}.
+
+\bibitem[Markovsky et~al.(2004)Markovsky, Kukush, and
+  Van~Huffel]{markovsky2004consistent}
+Ivan Markovsky, Alexander Kukush, and Sabine Van~Huffel.
+\newblock Consistent least squares fitting of ellipsoids.
+\newblock \emph{Numerische Mathematik}, 98\penalty0 (1):\penalty0 177--194,
+  2004.
+\newblock \doi{10.1007/s00211-004-0526-9}.
+
+\bibitem[Li and Griffiths(2004)]{li2004least}
+Qingde Li and John~G. Griffiths.
+\newblock Least squares ellipsoid specific fitting.
+\newblock In \emph{Proceedings of the Geometric Modeling and Processing (GMP)},
+  pages 335--340, 2004.
+\newblock \doi{10.1109/GMAP.2004.1290055}.
+
+\bibitem[Crassidis et~al.(2005)Crassidis, Lai, and
+  Harman]{crassidis2005realtime}
+John~L. Crassidis, Kok-Lam Lai, and Richard~R. Harman.
+\newblock Real-time attitude-independent three-axis magnetometer calibration.
+\newblock \emph{Journal of Guidance, Control, and Dynamics}, 28\penalty0
+  (1):\penalty0 115--120, 2005.
+\newblock \doi{10.2514/1.6278}.
+
+\bibitem[Tedaldi et~al.(2014)Tedaldi, Pretto, and Menegatti]{tedaldi2014robust}
+David Tedaldi, Alberto Pretto, and Emanuele Menegatti.
+\newblock A robust and easy to implement method for {IMU} calibration without
+  external equipments.
+\newblock In \emph{Proceedings of the IEEE International Conference on Robotics
+  and Automation (ICRA)}, pages 3042--3049, 2014.
+\newblock \doi{10.1109/ICRA.2014.6907297}.
+
+\bibitem[Instruments and Remington(2019)]{magneto14}
+Sailboat Instruments and Jim Remington.
+\newblock Magneto 1.4 ellipsoid-fitting magnetometer calibration
+  (\texttt{magneto1\_4.c}).
+\newblock \url{https://github.com/jremington/AltIMU-AHRS}, 2019.
+
+\bibitem[michal34512(2022)]{michal34512_magcal}
+michal34512.
+\newblock Magnetometer-calibration: Pure-{C} {Li--Griffiths} ellipsoid
+  calibration library.
+\newblock \url{https://github.com/michal34512/Magnetometer-calibration}, 2022.
+
+\bibitem[Kanatani(2013)]{kanatani2013overviews}
+Kenichi Kanatani.
+\newblock Overviews of optimization techniques for geometric estimation.
+\newblock \emph{Memoirs of the Faculty of Engineering, Okayama University},
+  47:\penalty0 1--18, 2013.
+\newblock \doi{10.18926/49320}.
+
+\bibitem[{ArduPilot Development Team}(2025)]{ardupilot_compasscal}
+{ArduPilot Development Team}.
+\newblock {ArduPilot} \texttt{AP\_Compass/CompassCalibrator}.
+\newblock \url{https://github.com/ArduPilot/ardupilot}, 2025.
+
+\bibitem[Wan and van~der Merwe(2000)]{wan2000ukf}
+Eric~A. Wan and Rudolph van~der Merwe.
+\newblock The unscented {Kalman} filter for nonlinear estimation.
+\newblock In \emph{Proceedings of the IEEE Adaptive Systems for Signal
+  Processing, Communications, and Control Symposium (AS-SPCC)}, pages 153--158,
+  2000.
+\newblock \doi{10.1109/ASSPCC.2000.882463}.
+
+\bibitem[Ozyagcilar(2015)]{ozyagcilar2015an4246}
+Talat Ozyagcilar.
+\newblock Calibrating an {eCompass} in the presence of hard- and soft-iron
+  interference.
+\newblock Technical Report Application Note AN4246, Rev.~4.0, Freescale
+  Semiconductor (NXP Semiconductors), November 2015.
+
+\bibitem[{NXP Semiconductors}(2017)]{nxp_sensor_fusion}
+{NXP Semiconductors}.
+\newblock {NXP} sensor fusion library v7.2 (\texttt{magnetic.c},
+  \texttt{matrix.c}).
+\newblock
+  \url{https://github.com/BjarneBitscrambler/OrientationSensorFusion-ESP},
+  2017.
+
+\bibitem[Dyer(2026)]{trical_repo}
+Ben Dyer.
+\newblock {TRICAL}: Real-time scale, bias, and alignment calibration library
+  for tri-axial field sensors.
+\newblock \url{https://github.com/sfwa/TRICAL}, 2026.
+
+\bibitem[Kanatani and Rangarajan(2011)]{kanatani2011hyper}
+Kenichi Kanatani and Prasanna Rangarajan.
+\newblock Hyper least squares fitting of circles and ellipses.
+\newblock \emph{Computational Statistics \& Data Analysis}, 55\penalty0
+  (6):\penalty0 2197--2208, 2011.
+\newblock \doi{10.1016/j.csda.2010.12.012}.
+
+\bibitem[Higham(1986)]{higham1986computing}
+Nicholas~J. Higham.
+\newblock Computing the polar decomposition---with applications.
+\newblock \emph{SIAM Journal on Scientific and Statistical Computing},
+  7\penalty0 (4):\penalty0 1160--1174, 1986.
+\newblock \doi{10.1137/0907079}.
+
+\bibitem[Wahba(1965)]{wahba1965least}
+Grace Wahba.
+\newblock A least squares estimate of satellite attitude.
+\newblock \emph{SIAM Review}, 7\penalty0 (3):\penalty0 409, 1965.
+\newblock \doi{10.1137/1007077}.
+
+\bibitem[Markley(1988)]{markley1988attitude}
+F.~Landis Markley.
+\newblock Attitude determination using vector observations and the singular
+  value decomposition.
+\newblock \emph{Journal of the Astronautical Sciences}, 36\penalty0
+  (3):\penalty0 245--258, 1988.
+
+\bibitem[Chojnacki et~al.(2000)Chojnacki, Brooks, van~den Hengel, and
+  Gawley]{chojnacki2000fitting}
+Wojciech Chojnacki, Michael~J. Brooks, Anton van~den Hengel, and Darren Gawley.
+\newblock On the fitting of surfaces to data with covariances.
+\newblock \emph{IEEE Transactions on Pattern Analysis and Machine
+  Intelligence}, 22\penalty0 (11):\penalty0 1294--1303, 2000.
+\newblock \doi{10.1109/34.888714}.
+
+\bibitem[{IEEE}(2019)]{ieee754}
+{IEEE}.
+\newblock \emph{{IEEE} Standard for Floating-Point Arithmetic ({IEEE} Std
+  754-2019)}.
+\newblock Institute of Electrical and Electronics Engineers, 2019.
+
+\bibitem[Golub and Van~Loan(2013)]{golub2013matrix}
+Gene~H. Golub and Charles~F. Van~Loan.
+\newblock \emph{Matrix Computations}.
+\newblock Johns Hopkins University Press, Baltimore, MD, 4th edition, 2013.
+
+\bibitem[{Federal Aviation Administration}(2004)]{ac20148}
+{Federal Aviation Administration}.
+\newblock Reusable software components.
+\newblock Technical Report Advisory Circular AC 20-148, U.S. Department of
+  Transportation, Federal Aviation Administration, 2004.
+
+\bibitem[{RTCA, Inc.} and {EUROCAE}(2011)]{do178c}
+{RTCA, Inc.} and {EUROCAE}.
+\newblock \emph{Software Considerations in Airborne Systems and Equipment
+  Certification}.
+\newblock RTCA DO-178C / EUROCAE ED-12C, 2011.
+
+\bibitem[{MISRA}(2013)]{misrac2012}
+{MISRA}.
+\newblock \emph{{MISRA C:2012} Guidelines for the Use of the {C} Language in
+  Critical Systems}.
+\newblock MISRA Limited, 2013.
+
+\bibitem[Julier and Uhlmann(2004)]{julier2004unscented}
+Simon~J. Julier and Jeffrey~K. Uhlmann.
+\newblock Unscented filtering and nonlinear estimation.
+\newblock \emph{Proceedings of the IEEE}, 92\penalty0 (3):\penalty0 401--422,
+  2004.
+\newblock \doi{10.1109/JPROC.2003.823141}.
+
+\bibitem[{Arm Limited}(2010)]{arm2010cortexm4trm}
+{Arm Limited}.
+\newblock \emph{{ARM} {Cortex-M4} Processor Technical Reference Manual,
+  Rev.~r0p1}.
+\newblock Arm Limited, 2010.
+\newblock Document ARM DDI 0439B.
+
+\end{thebibliography}

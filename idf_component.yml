@@ -34,6 +34,7 @@ files:
     - "cmake/**"
     - "docs/**"
     - "library.json"
+    - "paper/**"
     - "python/**"
     - "setup.py"
     - "spec/**"
