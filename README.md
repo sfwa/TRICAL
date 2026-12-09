@@ -46,31 +46,11 @@ lib_deps = sfwa/TRICAL
 
 **Zero-dependency file copy:** copy `include/TRICAL.h`, `src/TRICAL.c`, `src/fit.c`, `src/fit.h`, and `src/linalg.h` into your project and compile as C99 (add `-DTRICAL_NO_LIBM=1` to drop `<math.h>`/`-lm`).
 
-## Releases
-
-[![Latest release](https://img.shields.io/github/v/release/sfwa/TRICAL?include_prereleases&sort=semver)](https://github.com/sfwa/TRICAL/releases)
-
-TRICAL uses [Semantic Versioning](https://semver.org), sharing the same
-release process as [UKF](https://github.com/sfwa/ukf) and
-[NMPC](https://github.com/sfwa/nmpc). Version numbers start at 2 (the earlier
-UKF-based implementation counts as version 1). `2.0.0-rc.1` is the first
-candidate for version `2.0.0`. A candidate is for trying against your own
-project before the release: pin it by its tag, `v2.0.0-rc.1`, and report
-anything that breaks. Blockers found are fixed in a further candidate, and
-`2.0.0` is made from the last candidate without one
-([the path to 2.0.0](RELEASING.md#the-path-to-200)). `master` is `2.0.0-dev`,
-the work towards that release, and is not a version to pin. Once there is a
-release, use the [latest release](https://github.com/sfwa/TRICAL/releases/latest)
-and [pin it by its tag](RELEASING.md#using-a-release).
-
-- [RELEASING.md](RELEASING.md): the compatibility contract (C99 source
-  compatibility, compiled static/shared library and `TRICAL_WIDE_TYPE`
-  rules, Python bindings, and `sfwa/qa` gates), numerical-change policy, and
-  how releases are made.
-- [CHANGELOG.md](CHANGELOG.md): what has changed in each release.
-- [CONTRIBUTING.md](CONTRIBUTING.md): what a pull request needs.
-
 ## Comparison
+
+![3D comparison of TRICAL and other magnetometer calibration libraries across clean 3D tumble, 45° cold-start cap, and 2% glitch scenarios](docs/comparison.gif)
+
+*100 Hz stream (`B = 50 µT`, `b = [18, -12, 9] µT`): raw samples (grey), TRICAL `f32` calibrated ellipsoid (blue), current calibrated vectors from each solver, and 3D vector RMS error against the 5% pass threshold. An interactive WebAssembly comparison is available at [e76.ch/sfwa-trical](https://e76.ch/sfwa-trical/).*
 
 Arm Cortex-M4F (`fpv4-sp-d16`, `-mfloat-abi=hard`, GCC 14.3): linked Flash
 (`-Os`, `--gc-sections`) and persistent/peak-heap RAM; zero-wait-state TRM
@@ -407,6 +387,30 @@ CI enforces the `sfwa/qa` v0.3.0 embedded verification pipeline defined in
 
 See `docs/safety_manual.md` for pre-qualification boundaries, compiler
 constraints, and integrator verification responsibilities.
+
+## Releases
+
+[![Latest release](https://img.shields.io/github/v/release/sfwa/TRICAL?include_prereleases&sort=semver)](https://github.com/sfwa/TRICAL/releases)
+
+TRICAL uses [Semantic Versioning](https://semver.org), sharing the same
+release process as [UKF](https://github.com/sfwa/ukf) and
+[NMPC](https://github.com/sfwa/nmpc). Version numbers start at 2 (the earlier
+UKF-based implementation counts as version 1). `2.0.0-rc.1` is the first
+candidate for version `2.0.0`. A candidate is for trying against your own
+project before the release: pin it by its tag, `v2.0.0-rc.1`, and report
+anything that breaks. Blockers found are fixed in a further candidate, and
+`2.0.0` is made from the last candidate without one
+([the path to 2.0.0](RELEASING.md#the-path-to-200)). `master` is `2.0.0-dev`,
+the work towards that release, and is not a version to pin. Once there is a
+release, use the [latest release](https://github.com/sfwa/TRICAL/releases/latest)
+and [pin it by its tag](RELEASING.md#using-a-release).
+
+- [RELEASING.md](RELEASING.md): the compatibility contract (C99 source
+  compatibility, compiled static/shared library and `TRICAL_WIDE_TYPE`
+  rules, Python bindings, and `sfwa/qa` gates), numerical-change policy, and
+  how releases are made.
+- [CHANGELOG.md](CHANGELOG.md): what has changed in each release.
+- [CONTRIBUTING.md](CONTRIBUTING.md): what a pull request needs.
 
 ## Python module
 
