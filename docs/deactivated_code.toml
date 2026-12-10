@@ -9,8 +9,8 @@ id = "DEACT-001"
 kind = "compile_option"
 symbol = "TRICAL_WIDE_TYPE"
 files = ["include/TRICAL.h", "CMakeLists.txt"]
-rationale = "Selects the floating-point precision (`double` default or `float` for single-precision-only MCUs) used for the 35 running monomial sums, 12 reference cross-sums, and quadric eigensolver."
-verification = "Both `default` (`double`) and `wide-float` (`float`) configurations are verified to 100% region, line, branch, and MC/DC coverage in CI (`coverage_configs = [\"default\", \"wide-float\"]`) and tested across GCC/Clang in `[host_tests]`."
+rationale = "Selects the floating-point precision (`float` default or `double` for ultra-low-noise sensors) used for the 35 running monomial sums, 12 reference cross-sums, and quadric eigensolver."
+verification = "Both `default` (`float`) and `wide-double` (`double`) configurations are verified to 100% region, line, branch, and MC/DC coverage in CI and tested across GCC/Clang in `[host_tests]`."
 
 [[entry]]
 id = "DEACT-002"
@@ -18,15 +18,15 @@ kind = "compile_option"
 symbol = "TRICAL_WIDE_IS_FLOAT"
 files = ["src/linalg.h", "src/fit.h", "src/fit.c"]
 rationale = "Compile-time predicate derived from `TRICAL_WIDE_TYPE` selecting single-precision (`sqrtf`, `FLT_EPSILON`, `1e-4` shift, `1e-8` tolerance, `3e-3` Jacobian step, float overflow check) vs double-precision (`sqrt`, `DBL_EPSILON`, `1e-6` shift, `1e-14` tolerance, `1e-4` Jacobian step, `FLT_MAX` conversion check, `TRICAL_NOISE_FLOOR^2` clamp) implementations."
-verification = "Both branches (`TRICAL_WIDE_IS_FLOAT == 0` and `TRICAL_WIDE_IS_FLOAT == 1`) are independently compiled and verified to 100% structural + MC/DC coverage via the `default` and `wide-float` CI coverage matrix."
+verification = "Both branches (`TRICAL_WIDE_IS_FLOAT == 1` and `TRICAL_WIDE_IS_FLOAT == 0`) are independently compiled and verified to 100% structural + MC/DC coverage via the `default` and `wide-double` CI coverage matrix."
 
 [[entry]]
 id = "DEACT-003"
 kind = "compile_option"
 symbol = "TRICAL_COUNT_MAX"
 files = ["src/fit.h", "src/fit.c"]
-rationale = "Enables periodic halving of running monomial and cross sums at 131072 samples when `TRICAL_WIDE_IS_FLOAT == 1` to prevent single-precision accumulation saturation; disabled (`0u`) in `double` builds where 53-bit significand precision does not saturate."
-verification = "Deactivated in `default` (`double`) builds by `#if TRICAL_COUNT_MAX > 0`; active and 100% covered in `wide-float` (`float`) builds including `Robustness.VeryLongRun`."
+rationale = "Enables periodic halving of running monomial and cross sums at 131072 samples when `TRICAL_WIDE_IS_FLOAT == 1` (default) to prevent single-precision accumulation saturation; disabled (`0u`) in `double` builds where 53-bit significand precision does not saturate."
+verification = "Active and 100% covered in `default` (`float`) builds including `Robustness.VeryLongRun`; deactivated in `wide-double` (`double`) builds by `#if TRICAL_COUNT_MAX > 0`."
 
 [[entry]]
 id = "DEACT-004"
@@ -65,5 +65,45 @@ id = "DEACT-008"
 kind = "compile_option"
 symbol = "TRICAL_NO_LIBM"
 files = ["src/linalg.h", "src/fit.c", "CMakeLists.txt"]
-rationale = "Selects portable IEEE-754 software square-root helpers (`_trical_sqrtf`, `_trical_sqrtd`) and omits `<math.h>` and `-lm` when enabled (`TRICAL_NO_LIBM=1`), supporting freestanding and FPU-less targets without libm."
-verification = "Both `TRICAL_NO_LIBM=0` (`default`, `wide-float`) and `TRICAL_NO_LIBM=1` (`no-libm`, `no-libm-float`) configurations are independently built and verified to 100% structural + MC/DC coverage in CI."
+rationale = "Omits `<math.h>` and `-lm` when enabled (`TRICAL_NO_LIBM=1`), dispatching square-root and reciprocal-square-root calls to hardware FPU builtins when `TRICAL_HAVE_HW_SQRT*` is active or to portable IEEE-754 software helpers (`_trical_sqrtf`, `_trical_rsqrtf`, `_trical_sqrtd`) otherwise."
+verification = "Both `TRICAL_NO_LIBM=0` (`default`, `wide-double`) and `TRICAL_NO_LIBM=1` (`no-libm`, `no-libm-double`) configurations are independently built and verified to 100% structural + MC/DC coverage in CI."
+
+[[entry]]
+id = "DEACT-009"
+kind = "platform_guard"
+symbol = "TRICAL_HAVE_HW_SQRT*"
+files = ["src/linalg.h", "src/fit.c"]
+rationale = "Selects single-instruction hardware square-root builtins (`__builtin_sqrtf` / `__builtin_sqrt`) under `TRICAL_NO_LIBM=1` when compiled with `-fno-math-errno` on targets with hardware FP square-root instructions, and compiles out unused software `_trical_sqrtf`/`_trical_rsqrtf`/`_trical_sqrtd` helpers."
+verification = "Software fallback path (`TRICAL_HAVE_HW_SQRT*=0`) is verified to 100% MC/DC coverage in host `no-libm` / `no-libm-double` runs; hardware fast path (`TRICAL_HAVE_HW_SQRT*=1`) is verified via Arm Cortex-M4F/M7 bare-metal builds with zero `libm` symbol imports."
+
+[[entry]]
+id = "DEACT-010"
+kind = "platform_guard"
+symbol = "__NO_MATH_ERRNO__"
+files = ["src/linalg.h"]
+rationale = "Compiler-predefined guard ensuring `__builtin_sqrtf`/`__builtin_sqrt` are only selected in `TRICAL_NO_LIBM=1` builds when `-fno-math-errno` is active so GCC/Clang emit bare hardware instructions without a `libm` errno fallback call."
+verification = "Verified on Cortex-M4F/M7 with and without `-fno-math-errno` that `libTRICALstatic.a` has zero undefined `sqrt`/`sqrtf` symbols in both modes."
+
+[[entry]]
+id = "DEACT-011"
+kind = "platform_guard"
+symbol = "__aarch64__"
+files = ["src/linalg.h"]
+rationale = "Architecture feature guard detecting AArch64 hardware FP square-root instructions (`fsqrt`) for `TRICAL_HAVE_HW_SQRTF`/`TRICAL_HAVE_HW_SQRTD`."
+verification = "Verified via AArch64 host builds with `-fno-math-errno` emitting zero `libm` sqrt imports."
+
+[[entry]]
+id = "DEACT-012"
+kind = "platform_guard"
+symbol = "__SSE*"
+files = ["src/linalg.h"]
+rationale = "Architecture feature guard detecting x86/x86-64 SSE/SSE2 hardware FP square-root instructions (`sqrtss`/`sqrtsd`) for `TRICAL_HAVE_HW_SQRTF`/`TRICAL_HAVE_HW_SQRTD`."
+verification = "Verified via x86-64 host CI builds with and without `-fno-math-errno`."
+
+[[entry]]
+id = "DEACT-013"
+kind = "platform_guard"
+symbol = "__riscv_flen"
+files = ["src/linalg.h"]
+rationale = "Architecture feature guard detecting RISC-V F/D hardware FP square-root instructions (`fsqrt.s`/`fsqrt.d`) for `TRICAL_HAVE_HW_SQRTF`/`TRICAL_HAVE_HW_SQRTD`."
+verification = "Standard RISC-V C API feature macro (`>= 32` for F, `>= 64` for D); falls back cleanly to software helpers on integer-only RV32I/RV64I targets."

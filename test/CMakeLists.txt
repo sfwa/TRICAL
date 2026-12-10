@@ -41,7 +41,7 @@ set_target_properties(unittest PROPERTIES
     C_STANDARD_REQUIRED ON
     C_EXTENSIONS OFF)
 target_include_directories(unittest PRIVATE ../include ../src)
-if(NOT TRICAL_WIDE_TYPE STREQUAL "double")
+if(NOT TRICAL_WIDE_TYPE STREQUAL "float")
     target_compile_definitions(unittest PRIVATE
         TRICAL_WIDE_TYPE=${TRICAL_WIDE_TYPE})
 endif()

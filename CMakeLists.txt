@@ -23,8 +23,8 @@ if(ESP_PLATFORM AND DEFINED COMPONENT_DIR)
                 -Wall -Wextra -Wpedantic -Wshadow -Wconversion
                 -Wdouble-promotion -Wstrict-prototypes -Wmissing-prototypes
                 -Wcast-qual)
-            if(CONFIG_TRICAL_WIDE_FLOAT)
-                target_compile_definitions(${COMPONENT_LIB} PUBLIC TRICAL_WIDE_TYPE=float)
+            if(CONFIG_TRICAL_WIDE_DOUBLE)
+                target_compile_definitions(${COMPONENT_LIB} PUBLIC TRICAL_WIDE_TYPE=double)
             endif()
             if(CONFIG_TRICAL_NO_LIBM)
                 target_compile_definitions(${COMPONENT_LIB} PRIVATE TRICAL_NO_LIBM=1)
@@ -45,8 +45,8 @@ project(TRICAL VERSION ${trical_version} LANGUAGES C)
 include(GNUInstallDirs)
 
 # Floating-point type used for the running sums and the fit; see TRICAL.h.
-set(TRICAL_WIDE_TYPE "double" CACHE STRING
-    "Floating-point type for TRICAL's running sums and fit (double or float)")
+set(TRICAL_WIDE_TYPE "float" CACHE STRING
+    "Floating-point type for TRICAL's running sums and fit (float or double)")
 option(TRICAL_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(TRICAL_DISABLE_ASSERTS
     "Define NDEBUG on targets to match flight/release assertion behavior" OFF)
@@ -105,7 +105,7 @@ function(trical_configure target)
     endif()
     target_compile_options(${target} PRIVATE ${TRICAL_WARNINGS})
     # The library and its users must agree on the layout of the instance.
-    if(NOT TRICAL_WIDE_TYPE STREQUAL "double")
+    if(NOT TRICAL_WIDE_TYPE STREQUAL "float")
         target_compile_definitions(${target}
             PUBLIC TRICAL_WIDE_TYPE=${TRICAL_WIDE_TYPE})
     endif()

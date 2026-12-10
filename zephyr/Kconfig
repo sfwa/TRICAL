@@ -6,11 +6,11 @@ menuconfig SFWA_TRICAL
 
 if SFWA_TRICAL
 
-config SFWA_TRICAL_WIDE_FLOAT
-    bool "Use float instead of double for running sums and ellipsoid fit"
+config SFWA_TRICAL_WIDE_DOUBLE
+    bool "Use double instead of float for running sums and ellipsoid fit"
     default n
     help
-      Defines TRICAL_WIDE_TYPE=float for both TRICAL and application code so
+      Defines TRICAL_WIDE_TYPE=double for both TRICAL and application code so
       TRICAL_instance_t layout agrees across translation units.
 
 config SFWA_TRICAL_NO_LIBM

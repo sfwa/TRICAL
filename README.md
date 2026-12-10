@@ -74,8 +74,10 @@ every 8 novel samples, ~250 fits total, and drops to 1.8 µs at rest; NXP v7.2
 runs 3 fits over the same stream and takes 2.2 µs at rest). Applying a
 calibration takes 0.44 µs (74 cycles) for TRICAL v2, 0.46 µs for v1, 0.60 µs
 for NXP, and 10.6 µs for `Magnetometer-calibration`. `TRICAL_NO_LIBM=ON` adds
-0.2 KiB (`float`) or 0.5 KiB (`double`) Flash and 20 µs (`float`) or 0.75 ms
-(`double`) per refit with zero `libm` imports on Cortex-M4F. With a 5°-noisy
+0 B Flash and 0 cycles on hardware-FPU targets built with `-fno-math-errno`
+(lowering directly to `vsqrt.f32`/`vsqrt.f64`), or ~0.35 KiB (`float`) /
+~0.4 KiB (`double`) Flash with pure-C99 `heron2` + `_trical_rsqrtf` /
+4-iteration `_trical_sqrtd` when hardware `sqrt` is unavailable. With a 5°-noisy
 reference direction and 15° sensor misalignment, TRICAL v2 reaches 0.31% 3D
 error versus 21.3% for magnitude-only solvers.
 
@@ -249,36 +251,39 @@ cmake --build build
 
 | Option | Default | Description |
 |---|---|---|
-| `TRICAL_WIDE_TYPE` | `double` | Type used for the 35 running moments, 12 cross-sums, and eigenproblem (`double` or `float`). |
-| `TRICAL_NO_LIBM` | `OFF` | Disables `<math.h>` and `-lm`; uses built-in IEEE-754 Newton-Raphson square root (`_trical_sqrtf` / `_trical_sqrtd`). |
+| `TRICAL_WIDE_TYPE` | `float` | Type used for the 35 running moments, 12 cross-sums, and eigenproblem (`float` or `double`). |
+| `TRICAL_NO_LIBM` | `OFF` | Disables `<math.h>` and `-lm`; uses hardware FP sqrt builtins under `-fno-math-errno` where available, or built-in IEEE-754 software helpers (`_trical_sqrtf` / `_trical_rsqrtf` / `_trical_sqrtd`). |
 | `TRICAL_BUILD_SHARED` | `ON` (`OFF` when cross-compiling) | Builds `libTRICAL.so` / `TRICAL.dll`. |
 | `TRICAL_BUILD_TESTS` | `ON` (`OFF` when cross-compiling) | Builds `unittest`, `test_target_baremetal`, and `benchmark`. |
 | `TRICAL_DISABLE_ASSERTS` | `OFF` | Defines `NDEBUG` to compile out `assert()` preconditions while keeping runtime guards active. |
 | `TRICAL_WARNINGS_AS_ERRORS` | `OFF` | Adds `-Werror` on GCC/Clang. |
 
-**Single-precision accumulators (`-DTRICAL_WIDE_TYPE=float`).** The per-sample
-hot path is always single precision; `double` is used by default for the
+**Double-precision accumulators (`-DTRICAL_WIDE_TYPE=double`).** The per-sample
+hot path is always single precision; `float` is used by default for the
 running sums and periodic refits. All translation units sharing a
-`TRICAL_instance_t` must use the same `TRICAL_WIDE_TYPE`. In `float` mode,
-best-case calibration accuracy is limited to roughly 0.01% of the field norm,
-the running sums are halved every 131,072 used readings to prevent significand
-saturation, and weakly constrained directions hold to within a few percent.
+`TRICAL_instance_t` must use the same `TRICAL_WIDE_TYPE`. In the default
+`float` mode, accuracy matches `double` across typical sensor noise levels
+(>= 0.1% of the field norm), the running sums are halved every 131,072 used
+readings to prevent significand saturation, and weakly constrained directions
+hold to within a few percent. Opt into `-DTRICAL_WIDE_TYPE=double` when
+calibrating ultra-low-noise sensors (< 0.1% noise) or resolving noise estimates
+below ~0.1%.
 
 **`libm`-free builds (`-DTRICAL_NO_LIBM=ON` / `-DTRICAL_NO_LIBM=1`).** Removes
-all `<math.h>` includes and `-lm` link dependencies, replacing `sqrtf` and
-`sqrt` with pure ISO C99 IEEE-754 bit-level exponent halving and
-Newton-Raphson iteration (handling zero, negative/NaN, `+Inf`, and positive
-subnormals). This guarantees zero `libm` symbols on every target and compiler,
-including FPU-less cores such as Cortex-M0+, Cortex-M4F builds with
-`TRICAL_WIDE_TYPE=double`, and builds without `-fno-math-errno`. On targets
-with hardware `vsqrt` instructions (Cortex-M7 `fpv5-d16`, or Cortex-M4F
-`fpv4-sp-d16` with `TRICAL_WIDE_TYPE=float`), compiling the default build with
-`-fno-math-errno` also emits zero `libm` calls while using hardware `vsqrt`.
+all `<math.h>` includes and `-lm` link dependencies. On targets with hardware
+FP square-root instructions compiled with `-fno-math-errno` (such as
+Cortex-M4F `fpv4-sp-d16`, Cortex-M7 `fpv5-d16`, AArch64, x86 SSE/SSE2, and
+RISC-V F/D), `trical_sqrtf`/`trical_sqrt` lower directly to single-instruction
+hardware builtins (`__builtin_sqrtf`/`__builtin_sqrt`) with zero software
+helper overhead and zero `libm` calls. On FPU-less targets (such as Cortex-M0+)
+or builds without `-fno-math-errno`, TRICAL falls back to pure ISO C99
+IEEE-754 software helpers (`_trical_sqrtf` two-iteration Heron, division-free
+`_trical_rsqrtf`, and four-iteration `_trical_sqrtd`, handling zero,
+negative/NaN, `+Inf`, and positive subnormals).
 
 ```sh
-# libm-free single-precision static build
+# libm-free default (float) static build
 cmake -S . -B build-nolibm \
-  -DTRICAL_WIDE_TYPE=float \
   -DTRICAL_NO_LIBM=ON \
   -DTRICAL_DISABLE_ASSERTS=ON \
   -DTRICAL_BUILD_SHARED=OFF
@@ -291,8 +296,8 @@ cmake --build build-nolibm --target TRICALstatic
 
 | Configuration | `sizeof(TRICAL_instance_t)` | Static RAM (`.data` + `.bss`) |
 |---|---|---|
-| `default` (`TRICAL_WIDE_TYPE=double`) | 840 B | 0 B |
-| `TRICAL_WIDE_TYPE=float` | 568 B | 0 B |
+| `default` (`TRICAL_WIDE_TYPE=float`) | 568 B | 0 B |
+| `TRICAL_WIDE_TYPE=double` | 840 B | 0 B |
 
 Sizes are identical on x86-64 and 32-bit Arm Cortex-M. `TRICAL_NO_LIBM` does
 not change struct layout or ABI.
@@ -376,7 +381,7 @@ CI enforces the `sfwa/qa` v0.3.0 embedded verification pipeline defined in
 `.sfwa-qa.toml` (with live OIDC status badges via `publish-badges.yml`):
 
 * 100% region, function, line, branch, and MC/DC structural coverage across
-  `default`, `wide-float`, `no-libm`, and `no-libm-float` builds on x86-64 and
+  `default`, `wide-double`, `no-libm`, and `no-libm-double` builds on x86-64 and
   arm64;
 * bidirectional requirements traceability (`spec/reqs/*.toml`);
 * MISRA C:2012 static analysis in `strict` mode (0 undeviated findings; audited

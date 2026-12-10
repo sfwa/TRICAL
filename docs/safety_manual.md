@@ -60,11 +60,12 @@ outputs, source-to-object-code verification (DAL A), and formal SQA/SOI records.
   hardware `vsqrt.f32` / `vsqrt.f64` instructions are emitted with zero `libm` calls,
   zero double soft-float helpers, zero heap allocation, and zero C++ runtime/exception
   symbols.
-- **Wide Accumulator Precision (`TRICAL_WIDE_TYPE`):** Defaults to `double` (recommended
-  for full numerical accuracy). Single-precision mode (`-DTRICAL_WIDE_TYPE=float`) is
-  supported for single-precision-only MCUs (e.g., `fpv5-sp-d16`), with automatic running
-  sum halving at `TRICAL_COUNT_MAX` (`131072`) samples. All translation units sharing a
-  `TRICAL_instance_t` **must** be compiled with the same `TRICAL_WIDE_TYPE` definition.
+- **Wide Accumulator Precision (`TRICAL_WIDE_TYPE`):** Defaults to `float` (recommended
+  for embedded FPU and soft-float targets), with automatic running sum halving at
+  `TRICAL_COUNT_MAX` (`131072`) samples. Double-precision mode (`-DTRICAL_WIDE_TYPE=double`)
+  is available for ultra-low-noise sensors (< 0.1% of field norm) or fine noise estimation.
+  All translation units sharing a `TRICAL_instance_t` **must** be compiled with the same
+  `TRICAL_WIDE_TYPE` definition.
 - **Compiler Flags Prohibited:** Do **not** enable `-ffast-math`, `-ffinite-math-only`,
   or `-funsafe-math-optimizations`, which violate NaN/Inf comparison semantics relied upon
   by defensive checks (`!(d > 0)`, `!(norm > 0)`). `-fno-math-errno` is permitted and
@@ -73,8 +74,9 @@ outputs, source-to-object-code verification (DAL A), and formal SQA/SOI records.
   `<string.h>`, plus `sqrt`/`sqrtf` from `<math.h>` by default (which lower to hardware
   `vsqrt.f64`/`vsqrt.f32` under `-fno-math-errno` on FPU targets). Building with
   `-DTRICAL_NO_LIBM=ON` (`-DTRICAL_NO_LIBM=1`) removes `<math.h>` and `-lm` completely,
-  using portable IEEE-754 Newton-Raphson `_trical_sqrtf`/`_trical_sqrtd` helpers in
-  `src/fit.c`.
+  using hardware FP square-root builtins (`__builtin_sqrtf`/`__builtin_sqrt`) when
+  `-fno-math-errno` is active on supported FPU targets or portable IEEE-754 software
+  helpers (`_trical_sqrtf`, `_trical_rsqrtf`, `_trical_sqrtd`) in `src/fit.c` otherwise.
 
 ## Execution, Concurrency & Timing Assumptions
 
@@ -193,9 +195,9 @@ outputs, source-to-object-code verification (DAL A), and formal SQA/SOI records.
     directives); integrators requiring full DO-178C Table A-5.4 credit must run a
     qualified MISRA C:2012 analyzer.
 - **Deactivated Code:** All compile-time configuration switches (`TRICAL_WIDE_TYPE`,
-  `TRICAL_WIDE_IS_FLOAT`, `TRICAL_NO_LIBM`, `TRICAL_COUNT_MAX`, `TRICAL_*` tuning
-  macros, CMake options) are documented in `docs/deactivated_code.toml` and verified by
-  `sfwa-qa do332`.
+  `TRICAL_WIDE_IS_FLOAT`, `TRICAL_NO_LIBM`, `TRICAL_HAVE_HW_SQRT*`, `TRICAL_COUNT_MAX`,
+  `TRICAL_*` tuning macros, platform feature guards, and CMake options) are documented in
+  `docs/deactivated_code.toml` and verified by `sfwa-qa do332`.
 - **Open Problem Reports:** Snapshotted at QDP generation time in `OPR.json` / `OPR.md`
   for formal CCB disposition by the integrator.
 

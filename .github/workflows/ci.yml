@@ -20,7 +20,7 @@ jobs:
     uses: sfwa/qa/.github/workflows/embedded-qa.yml@v0.3.0
     with:
       manifest: .sfwa-qa.toml
-      coverage_configs: '["default", "wide-float", "no-libm", "no-libm-float"]'
+      coverage_configs: '["default", "wide-double", "no-libm", "no-libm-double"]'
 
   badges:
     needs: qa

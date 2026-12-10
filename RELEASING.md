@@ -84,7 +84,7 @@ supported until CI tests it, and a release notes when one is added.
 | | Supported |
 | --- | --- |
 | Language | C99 (`-std=c99`, C++-includable via `extern "C"`) |
-| Wide-sum precision | `TRICAL_WIDE_TYPE=double` (default) and `TRICAL_WIDE_TYPE=float`, with and without `TRICAL_NO_LIBM` |
+| Wide-sum precision | `TRICAL_WIDE_TYPE=float` (default) and `TRICAL_WIDE_TYPE=double`, with and without `TRICAL_NO_LIBM` |
 | Host compilers | GCC and Clang on Ubuntu 24.04 (`x86_64` and `arm64`), Debug and Release, plus GCC ASan+UBSan |
 | Embedded target | ARM Cortex-M7 (`arm-none-eabi-gcc`) verified under QEMU (`DIV_0_TRP` and `UNALIGN_TRP`); ESP32-S3 and ESP32-C6 with ESP-IDF v5.4 |
 | Python | Python 3 on Ubuntu 24.04 |
@@ -152,7 +152,7 @@ have passed:
 
 - the full [CI workflow](.github/workflows/ci.yml):
   - `sfwa/qa` pre-qualification gates (100% region/line/branch/MC/DC coverage
-    across `default`, `wide-float`, `no-libm`, and `no-libm-float`; strict
+    across `default`, `wide-double`, `no-libm`, and `no-libm-double`; strict
     MISRA-C:2012 with zero stale deviations; bidirectional requirements
     traceability; Cortex-M7 QEMU target tests with `DIV_0_TRP` and
     `UNALIGN_TRP`; zero static RAM; zero forbidden symbols; and DAL A
