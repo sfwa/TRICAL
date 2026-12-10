@@ -33,23 +33,23 @@ cmake_args = [
 
 [[coverage.configs]]
 name = "default"
-description = "Unit test suite with double-precision wide sums (TRICAL_WIDE_TYPE=double, NDEBUG)"
-cmake_args = ["-DTRICAL_WIDE_TYPE=double"]
-
-[[coverage.configs]]
-name = "wide-float"
 description = "Unit test suite with single-precision wide sums (TRICAL_WIDE_TYPE=float, NDEBUG)"
 cmake_args = ["-DTRICAL_WIDE_TYPE=float"]
 
 [[coverage.configs]]
-name = "no-libm"
-description = "Unit test suite with double-precision wide sums and TRICAL_NO_LIBM=ON (NDEBUG)"
-cmake_args = ["-DTRICAL_WIDE_TYPE=double", "-DTRICAL_NO_LIBM=ON"]
+name = "wide-double"
+description = "Unit test suite with double-precision wide sums (TRICAL_WIDE_TYPE=double, NDEBUG)"
+cmake_args = ["-DTRICAL_WIDE_TYPE=double"]
 
 [[coverage.configs]]
-name = "no-libm-float"
+name = "no-libm"
 description = "Unit test suite with single-precision wide sums and TRICAL_NO_LIBM=ON (NDEBUG)"
 cmake_args = ["-DTRICAL_WIDE_TYPE=float", "-DTRICAL_NO_LIBM=ON"]
+
+[[coverage.configs]]
+name = "no-libm-double"
+description = "Unit test suite with double-precision wide sums and TRICAL_NO_LIBM=ON (NDEBUG)"
+cmake_args = ["-DTRICAL_WIDE_TYPE=double", "-DTRICAL_NO_LIBM=ON"]
 
 [misra]
 mode = "strict"

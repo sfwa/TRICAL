@@ -2,9 +2,9 @@
 
 if(CONFIG_SFWA_TRICAL)
     zephyr_include_directories(../include)
-    if(CONFIG_SFWA_TRICAL_WIDE_FLOAT)
+    if(CONFIG_SFWA_TRICAL_WIDE_DOUBLE)
         # Consumers and library TUs must agree on sizeof(TRICAL_instance_t).
-        zephyr_compile_definitions(TRICAL_WIDE_TYPE=float)
+        zephyr_compile_definitions(TRICAL_WIDE_TYPE=double)
     endif()
 
     zephyr_library_named(sfwa_trical)

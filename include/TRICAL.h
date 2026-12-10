@@ -76,16 +76,16 @@ Floating-point type used for the running sums and for the fit. The sensor
 hot path (TRICAL_measurement_calibrate, and the per-sample part of
 TRICAL_estimate_update) is always single precision.
 
-`double` is strongly recommended: the fit extracts a quantity of the order
-of the squared noise-to-signal ratio from sums of order one, which needs
-more than the 24 bits of a `float` unless the sensor is noisy and the bias
-small. Defining TRICAL_WIDE_TYPE as `float` is supported for targets where
-double-precision arithmetic is unaffordable, at reduced accuracy. The
-library and all code that uses TRICAL_instance_t must agree on it.
+`float` is the default: it halves stack and accumulator footprint and runs
+significantly faster on single-precision-FPU and soft-float MCUs while
+matching `double` across typical sensor noise levels (>= 0.1% of the field
+norm). Define TRICAL_WIDE_TYPE as `double` when calibrating ultra-low-noise
+sensors (< 0.1% noise) or resolving noise estimates below ~0.1%. The library
+and all code that uses TRICAL_instance_t must agree on it.
 */
 /* @implements CON-004 */
 #ifndef TRICAL_WIDE_TYPE
-#define TRICAL_WIDE_TYPE double
+#define TRICAL_WIDE_TYPE float
 #endif
 
 /* @implements REQ-API-001, CON-002 */

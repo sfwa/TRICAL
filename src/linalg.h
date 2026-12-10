@@ -29,12 +29,48 @@ the handful of fixed-size problems TRICAL solves. All matrices are row-major.
 */
 
 /*
-Build without <math.h> / libm when TRICAL_NO_LIBM is non-zero, using the
-portable IEEE-754 software square-root helpers in src/fit.c instead.
+Build without <math.h> / libm when TRICAL_NO_LIBM is non-zero. On targets
+with hardware FP square-root instructions compiled with -fno-math-errno,
+trical_sqrtf/trical_sqrt lower directly to __builtin_sqrtf/__builtin_sqrt
+(single hardware instruction, zero libm dependency); otherwise the portable
+IEEE-754 software helpers in src/fit.c (_trical_sqrtf, _trical_rsqrtf, and
+_trical_sqrtd) are used.
 */
 /* @implements REQ-LA-002, CON-001, CON-004 */
 #ifndef TRICAL_NO_LIBM
 #define TRICAL_NO_LIBM 0
+#endif
+
+#ifndef TRICAL_HAVE_HW_SQRTF
+#if (defined(__GNUC__) || defined(__clang__)) && defined(__NO_MATH_ERRNO__)
+#if defined(__ARM_FP) && ((__ARM_FP & 4) != 0)
+#define TRICAL_HAVE_HW_SQRTF 1
+#elif defined(__aarch64__) || defined(__SSE__)
+#define TRICAL_HAVE_HW_SQRTF 1
+#elif defined(__riscv_flen) && (__riscv_flen >= 32)
+#define TRICAL_HAVE_HW_SQRTF 1
+#else
+#define TRICAL_HAVE_HW_SQRTF 0
+#endif
+#else
+#define TRICAL_HAVE_HW_SQRTF 0
+#endif
+#endif
+
+#ifndef TRICAL_HAVE_HW_SQRTD
+#if (defined(__GNUC__) || defined(__clang__)) && defined(__NO_MATH_ERRNO__)
+#if defined(__ARM_FP) && ((__ARM_FP & 8) != 0)
+#define TRICAL_HAVE_HW_SQRTD 1
+#elif defined(__aarch64__) || defined(__SSE2__)
+#define TRICAL_HAVE_HW_SQRTD 1
+#elif defined(__riscv_flen) && (__riscv_flen >= 64)
+#define TRICAL_HAVE_HW_SQRTD 1
+#else
+#define TRICAL_HAVE_HW_SQRTD 0
+#endif
+#else
+#define TRICAL_HAVE_HW_SQRTD 0
+#endif
 #endif
 
 #if !TRICAL_NO_LIBM
@@ -62,21 +98,37 @@ Compile-time indicator for single-precision wide sums (TRICAL_WIDE_TYPE=float).
 #endif
 
 #if TRICAL_NO_LIBM
-/* Portable IEEE-754 square-root helpers implemented in src/fit.c. */
+/* Portable IEEE-754 software sqrt/rsqrt helpers implemented in src/fit.c. */
 /* @implements REQ-LA-002, CON-001, CON-004 */
+#if !TRICAL_HAVE_HW_SQRTF
 float _trical_sqrtf(float x);
-#if !TRICAL_WIDE_IS_FLOAT
+float _trical_rsqrtf(float x);
+#endif
+#if !TRICAL_WIDE_IS_FLOAT && !TRICAL_HAVE_HW_SQRTD
 double _trical_sqrtd(double x);
 #endif
 #endif
 
-/* Single-precision square root and absolute value. */
+/* Single-precision square root, reciprocal square root, and absolute value. */
 /* @implements REQ-LA-002, CON-001, CON-004 */
 static inline float trical_sqrtf(float x) {
 #if TRICAL_NO_LIBM
+#if TRICAL_HAVE_HW_SQRTF
+    return __builtin_sqrtf(x);
+#else
     return _trical_sqrtf(x);
+#endif
 #else
     return sqrtf(x);
+#endif
+}
+
+/* @implements REQ-LA-002, CON-001, CON-004 */
+static inline float trical_rsqrtf(float x) {
+#if TRICAL_NO_LIBM && !TRICAL_HAVE_HW_SQRTF
+    return _trical_rsqrtf(x);
+#else
+    return 1.0f / trical_sqrtf(x);
 #endif
 }
 
@@ -85,15 +137,28 @@ static inline float trical_absf(float x) {
     return (x < 0.0f) ? -x : x;
 }
 
-/* Square root and absolute value in the wide type. */
+/* Square root, reciprocal square root, and absolute value in the wide type. */
 /* @implements REQ-LA-002, CON-001, CON-004 */
 static inline trical_wide_t trical_sqrt(trical_wide_t x) {
 #if TRICAL_WIDE_IS_FLOAT
     return (trical_wide_t)trical_sqrtf((float)x);
 #elif TRICAL_NO_LIBM
+#if TRICAL_HAVE_HW_SQRTD
+    return (trical_wide_t)__builtin_sqrt((double)x);
+#else
     return (trical_wide_t)_trical_sqrtd((double)x);
+#endif
 #else
     return (trical_wide_t)sqrt((double)x);
+#endif
+}
+
+/* @implements REQ-LA-002, CON-001, CON-004 */
+static inline trical_wide_t trical_rsqrt(trical_wide_t x) {
+#if TRICAL_WIDE_IS_FLOAT
+    return (trical_wide_t)trical_rsqrtf((float)x);
+#else
+    return (trical_wide_t)1.0 / trical_sqrt(x);
 #endif
 }
 
@@ -130,9 +195,8 @@ static inline int trical_cholesky(trical_wide_t *a, unsigned int n) {
             rc = -1;
             break;
         }
-        d = trical_sqrt(d);
-        a[(j * n) + j] = d;
-        r = (trical_wide_t)1.0 / d;
+        r = trical_rsqrt(d);
+        a[(j * n) + j] = d * r;
 
         for (i = j + 1u; i < n; i++) {
             trical_wide_t s = a[(i * n) + j];
@@ -264,8 +328,7 @@ trical_wide_t w[3], trical_wide_t v[9]) {
             if (theta < (trical_wide_t)0.0) {
                 t = -t;
             }
-            c = (trical_wide_t)1.0 /
-                trical_sqrt((t * t) + (trical_wide_t)1.0);
+            c = trical_rsqrt((t * t) + (trical_wide_t)1.0);
             s = t * c;
 
             m[(p * 3u) + p] -= t * apq;

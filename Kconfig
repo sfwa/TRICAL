@@ -1,12 +1,12 @@
 menu "sfwa/TRICAL"
 
-config TRICAL_WIDE_FLOAT
-    bool "Use float instead of double for running sums and ellipsoid fit"
+config TRICAL_WIDE_DOUBLE
+    bool "Use double instead of float for running sums and ellipsoid fit"
     default n
     help
-      Defines TRICAL_WIDE_TYPE=float publicly on the TRICAL component. Leave
-      disabled (double, recommended) unless double-precision arithmetic is
-      unaffordable for your target.
+      Defines TRICAL_WIDE_TYPE=double publicly on the TRICAL component. Leave
+      disabled (float, default) unless calibrating ultra-low-noise sensors
+      (< 0.1% of field norm) or resolving fine noise estimates.
 
 config TRICAL_NO_LIBM
     bool "Build without <math.h> or libm dependency"

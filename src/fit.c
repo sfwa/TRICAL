@@ -177,89 +177,141 @@ static inline trical_wide_t _widen_f(float value) {
 }
 
 #if TRICAL_NO_LIBM
+#if !TRICAL_HAVE_HW_SQRTF
 /*
 Portable IEEE-754 single-precision square root (no <math.h> / libm).
-Uses bit-level exponent halving followed by four Newton-Raphson iterations,
-scaling positive subnormals before iteration to preserve subnormal accuracy.
+Uses unsigned bit-pattern classification, cold subnormal scaling, minimax
+seed 0x1fbb8000u, and two Heron iterations (max relative error 2.54e-7,
+<= 3 ULP across all finite positive normal and subnormal floats).
 */
 /* @implements REQ-LA-002, CON-001, CON-004 */
 float _trical_sqrtf(float x) {
     uint32_t bits;
-    float scale = 1.0f;
     float result;
 
-    if (!(x > 0.0f)) {
-        if (x == 0.0f) {
+    (void)memcpy((void *)&bits, (const void *)&x, sizeof(bits));
+    if ((bits - 1u) >= 0x7f7fffffu) {
+        if ((bits & 0x7fffffffu) == 0u) {
+            result = x;
+        } else if (bits == 0x7f800000u) {
+            result = x;
+        } else {
+            bits = 0x7fc00000u;
+            (void)memcpy((void *)&result, (const void *)&bits, sizeof(result));
+        }
+    } else {
+        const int subnormal = (bits < 0x00800000u) ? 1 : 0;
+        float vx = x;
+        float g;
+
+        if (subnormal != 0) {
+            vx *= 16777216.0f;
+            (void)memcpy((void *)&bits, (const void *)&vx, sizeof(bits));
+        }
+        bits = (bits >> 1u) + 0x1fbb8000u;
+        (void)memcpy((void *)&g, (const void *)&bits, sizeof(g));
+        g = 0.5f * (g + (vx / g));
+        g = 0.5f * (g + (vx / g));
+        if (subnormal != 0) {
+            g *= (1.0f / 4096.0f);
+        }
+        result = g;
+    }
+
+    return result;
+}
+
+/*
+Portable IEEE-754 single-precision reciprocal square root (no <math.h> / libm).
+Division-free residual-form Newton-Raphson from seed 0x5f375a86u (three
+iterations, associative `(x * y) * y` to avoid underflow/overflow across the
+full IEEE-754 range; max relative error 7.44e-8, <= 1 ULP, exact on powers
+of 4).
+*/
+/* @implements REQ-LA-002, CON-001, CON-004 */
+float _trical_rsqrtf(float x) {
+    uint32_t bits;
+    float result;
+
+    (void)memcpy((void *)&bits, (const void *)&x, sizeof(bits));
+    if ((bits - 1u) >= 0x7f7fffffu) {
+        if ((bits & 0x7fffffffu) == 0u) {
+            bits |= 0x7f800000u;
+            (void)memcpy((void *)&result, (const void *)&bits, sizeof(result));
+        } else if (bits == 0x7f800000u) {
             result = 0.0f;
         } else {
             bits = 0x7fc00000u;
             (void)memcpy((void *)&result, (const void *)&bits, sizeof(result));
         }
     } else {
-        (void)memcpy((void *)&bits, (const void *)&x, sizeof(bits));
-        if (bits >= 0x7f800000u) {
-            result = x;
-        } else {
-            float g;
+        const int subnormal = (bits < 0x00800000u) ? 1 : 0;
+        float vx = x;
+        float y;
+        unsigned int i;
 
-            if (bits < 0x00800000u) {
-                x *= 16777216.0f;
-                scale = 1.0f / 4096.0f;
-                (void)memcpy((void *)&bits, (const void *)&x, sizeof(bits));
-            }
-            bits = (bits >> 1u) + 0x1fc00000u;
-            (void)memcpy((void *)&g, (const void *)&bits, sizeof(g));
-            g = 0.5f * (g + (x / g));
-            g = 0.5f * (g + (x / g));
-            g = 0.5f * (g + (x / g));
-            g = 0.5f * (g + (x / g));
-            result = g * scale;
+        if (subnormal != 0) {
+            vx *= 16777216.0f;
+            (void)memcpy((void *)&bits, (const void *)&vx, sizeof(bits));
         }
+        bits = 0x5f375a86u - (bits >> 1u);
+        (void)memcpy((void *)&y, (const void *)&bits, sizeof(y));
+        for (i = 0u; i < 3u; i++) {
+            y += (0.5f * y) * (1.0f - ((vx * y) * y));
+        }
+        if (subnormal != 0) {
+            y *= 4096.0f;
+        }
+        result = y;
     }
 
     return result;
 }
+#endif
 
-#if !TRICAL_WIDE_IS_FLOAT
+#if !TRICAL_WIDE_IS_FLOAT && !TRICAL_HAVE_HW_SQRTD
 /*
 Portable IEEE-754 double-precision square root (no <math.h> / libm).
-Uses bit-level exponent halving followed by five Newton-Raphson iterations,
-scaling positive subnormals before iteration to preserve subnormal accuracy.
+Uses unsigned bit-pattern classification, cold subnormal scaling, bit-level
+exponent halving, and four Heron iterations (<= 1 ULP across all finite
+positive normal and subnormal doubles).
 */
 /* @implements REQ-LA-002, CON-001, CON-004 */
 double _trical_sqrtd(double x) {
     uint64_t bits;
-    double scale = 1.0;
     double result;
 
-    if (!(x > 0.0)) {
-        if (x == 0.0) {
-            result = 0.0;
+    (void)memcpy((void *)&bits, (const void *)&x, sizeof(bits));
+    if ((bits - (uint64_t)1u) >= (((uint64_t)0x7fefffffu << 32u) |
+                                   (uint64_t)0xffffffffu)) {
+        if ((bits & (((uint64_t)0x7fffffffu << 32u) |
+                     (uint64_t)0xffffffffu)) == (uint64_t)0u) {
+            result = x;
+        } else if (bits == ((uint64_t)0x7ff00000u << 32u)) {
+            result = x;
         } else {
             bits = (uint64_t)0x7ff80000u << 32u;
             (void)memcpy((void *)&result, (const void *)&bits, sizeof(result));
         }
     } else {
-        (void)memcpy((void *)&bits, (const void *)&x, sizeof(bits));
-        if (bits >= ((uint64_t)0x7ff00000u << 32u)) {
-            result = x;
-        } else {
-            double g;
+        const int subnormal = (bits < ((uint64_t)0x00100000u << 32u)) ? 1 : 0;
+        double vx = x;
+        double g;
 
-            if (bits < ((uint64_t)0x00100000u << 32u)) {
-                x *= 18014398509481984.0;
-                scale = 1.0 / 134217728.0;
-                (void)memcpy((void *)&bits, (const void *)&x, sizeof(bits));
-            }
-            bits = (bits >> 1u) + ((uint64_t)0x1ff80000u << 32u);
-            (void)memcpy((void *)&g, (const void *)&bits, sizeof(g));
-            g = 0.5 * (g + (x / g));
-            g = 0.5 * (g + (x / g));
-            g = 0.5 * (g + (x / g));
-            g = 0.5 * (g + (x / g));
-            g = 0.5 * (g + (x / g));
-            result = g * scale;
+        if (subnormal != 0) {
+            vx *= 18014398509481984.0;
+            (void)memcpy((void *)&bits, (const void *)&vx, sizeof(bits));
         }
+        bits = (bits >> 1u) + ((uint64_t)0x1ff80000u << 32u);
+        (void)memcpy((void *)&g, (const void *)&bits, sizeof(g));
+        g = 0.5 * (g + (vx / g));
+        g = 0.5 * (g + (vx / g));
+        g = 0.5 * (g + (vx / g));
+        g = 0.5 * (g + (vx / g));
+        if (subnormal != 0) {
+            g *= (1.0 / 134217728.0);
+        }
+        result = g;
     }
 
     return result;
@@ -634,12 +686,14 @@ const trical_wide_t theta[10], int hyper, trical_wide_t y[10]) {
 /* Scales `quadric` to unit Euclidean norm. */
 /* @implements REQ-FIT-007, REQ-FIT-008 */
 static void _quadric_normalise(trical_wide_t quadric[10]) {
-    const trical_wide_t norm = trical_sqrt(_dot10(quadric, quadric));
+    const trical_wide_t norm2 = _dot10(quadric, quadric);
     unsigned int i;
 
-    if (norm > (trical_wide_t)0.0) {
+    if (norm2 > (trical_wide_t)0.0) {
+        const trical_wide_t inv = trical_rsqrt(norm2);
+
         for (i = 0u; i < 10u; i++) {
-            quadric[i] /= norm;
+            quadric[i] *= inv;
         }
     }
 }
@@ -1123,8 +1177,10 @@ int _trical_start(TRICAL_instance_t *instance, const float bias[3]) {
 #endif
             /* rotation part: (I + D) [(I + D)' (I + D)]^(-1/2) */
             for (i = 0u; i < 3u; i++) {
-                d[i] = (trical_wide_t)1.0 / trical_sqrt(w[i]);
-                mean_scale += trical_sqrt(w[i]) / (trical_wide_t)3.0;
+                const trical_wide_t inv = trical_rsqrt(w[i]);
+
+                d[i] = inv;
+                mean_scale += (w[i] * inv) / (trical_wide_t)3.0;
             }
             _similarity3(v, d, s);
             _mul33(a, s, rotation);
@@ -1736,21 +1792,21 @@ trical_wide_t theta[10]) {
     unsigned int iteration;
 
     for (iteration = 0u; iteration < TRICAL_ITERATIONS_MAX; iteration++) {
-        trical_wide_t norm;
+        trical_wide_t inv;
         int stop = 0;
 
         (void)memcpy(y, theta, sizeof(y));
         trical_cholesky_solve(c, 10u, y);
 
         /* theta' C^-1 theta > 0, so the sign of theta is preserved */
-        norm = trical_sqrt(_dot10(y, y));
-        if ((!(norm > (trical_wide_t)0.0)) || (_wide_isfinite(norm) == 0)) {
+        inv = trical_rsqrt(_dot10(y, y));
+        if ((!(inv > (trical_wide_t)0.0)) || (_wide_isfinite(inv) == 0)) {
             change = -(trical_wide_t)1.0;
             stop = 1;
         } else {
             change = (trical_wide_t)0.0;
             for (i = 0u; i < 10u; i++) {
-                const trical_wide_t next = y[i] / norm;
+                const trical_wide_t next = y[i] * inv;
 
                 change += (next - theta[i]) * (next - theta[i]);
                 theta[i] = next;

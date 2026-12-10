@@ -202,7 +202,7 @@ const float measurement[3], const float reference_field[3], int in_cell) {
                                 (reference_field[2] * reference_field[2]);
 
             if ((norm2 > 0.0f) && (_isfinite_f(norm2) != 0)) {
-                const float inverse = 1.0f / trical_sqrtf(norm2);
+                const float inverse = trical_rsqrtf(norm2);
                 trical_wide_t *cross = instance->priv.cross;
                 unsigned int j;
 
