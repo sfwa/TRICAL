@@ -15,6 +15,8 @@ calibration estimates, convergence, or outlier rejection).
 
 - Zenodo Concept DOI (`10.5281/zenodo.25262644`) in `CITATION.cff` and live
   Zenodo DOI badge in `README.md`.
+- Technical paper describing TRICAL v2 (`paper/trical.pdf` and LaTeX sources in
+  `paper/`), linked from `README.md`.
 
 ### Changed
 

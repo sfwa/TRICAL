@@ -14,6 +14,11 @@ It is written in ISO C99 with zero dynamic memory allocation, zero static RAM,
 less than 1 KiB of caller-owned state, single-precision arithmetic on the
 per-sample path, and an optional `libm`-free build (`TRICAL_NO_LIBM=ON`).
 
+For the full mathematical formulation, ablation studies, and Cortex-M4F/M7
+benchmarks, see the [TRICAL technical paper (PDF)](paper/trical.pdf)
+([LaTeX source](paper/trical.tex)) and the interactive guide at
+[e76.ch/sfwa-trical](https://e76.ch/sfwa-trical/).
+
 ## Integration
 
 **CMake `FetchContent`** (or [`CPM.cmake`](https://github.com/cpm-cmake/CPM.cmake): `CPMAddPackage("gh:sfwa/TRICAL@2.0.0")`):
