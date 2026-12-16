@@ -5,7 +5,7 @@
 [![Traceability](https://sfwa-qa.e76.ch/v1/sfwa/TRICAL/trace.svg)](https://sfwa-qa.e76.ch/sfwa/TRICAL)
 [![RAM](https://sfwa-qa.e76.ch/v1/sfwa/TRICAL/ram.svg)](https://sfwa-qa.e76.ch/sfwa/TRICAL)
 [![Stack](https://sfwa-qa.e76.ch/v1/sfwa/TRICAL/stack.svg)](https://sfwa-qa.e76.ch/sfwa/TRICAL)
-[![DOI](https://zenodo.org/badge/github/15094138.svg)](https://doi.org/10.5281/zenodo.25262644)
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25262644-007ec6)](https://doi.org/10.5281/zenodo.25262644)
 
 TRICAL is a real-time scale, bias, and alignment calibration library for
 tri-axial field sensors such as magnetometers and accelerometers.
