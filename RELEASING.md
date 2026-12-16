@@ -138,8 +138,10 @@ announcement there is none.
   when new features are ready. A major release follows a compatibility change
   that justifies it, not the calendar.
 - `master` holds the next release. Contributions arrive via pull requests on
-  short-lived branches. Between releases, `TRICAL_VERSION_PRERELEASE` on
-  `master` is `"dev"` and the version is the next one planned, so a build of
+  short-lived branches. Immediately after a release, `master` stays at the
+  released commit until the next change lands; the first pull request after a
+  release bumps the version to the next planned version with
+  `TRICAL_VERSION_PRERELEASE` set to `"dev"`, so an unreleased build of
   `master` is never mistaken for a release.
 - When a fix must ship without what is on `master`, a maintenance branch
   `release/X.Y` is cut from the tag `vX.Y.Z` and the fix is cherry-picked to
@@ -170,11 +172,11 @@ have passed:
      `TRICAL_VERSION_MAJOR`, `_MINOR`, `_PATCH`, `TRICAL_VERSION_PRERELEASE`
      (`"rc.1"` for a candidate, `""` for a release) and `TRICAL_VERSION_STRING`
      to match, and update `"version"` in [`library.json`](library.json),
-     `version:` in [`idf_component.yml`](idf_component.yml), and `version:` in
-     [`CITATION.cff`](CITATION.cff) to the same string. Both CMake and
-     `setup.py` read the version from this header, CMake refuses to configure
-     if the string and numbers disagree, and CI checks that the registry
-     manifests and citation metadata agree;
+     `version:` in [`idf_component.yml`](idf_component.yml), and `version:`
+     (plus `date-released:` for a release) in [`CITATION.cff`](CITATION.cff)
+     to the same string. Both CMake and `setup.py` read the version from this
+     header, CMake refuses to configure if the string and numbers disagree,
+     and CI checks that the registry manifests and citation metadata agree;
    - rename `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) to
      `## [X.Y.Z] - YYYY-MM-DD` (or `X.Y.Z-rc.N`) and start a new empty
      `## [Unreleased]`;
@@ -191,14 +193,17 @@ have passed:
 4. Create a GitHub Release from the tag. Mark a candidate as a pre-release.
    Curate the release notes from the changelog section, adding numerical
    changes, Cortex-M resource deltas, known limitations, migration guidance,
-   and contributors. If Zenodo–GitHub integration is enabled, publishing a
-   non-prerelease GitHub Release archives the release from `CITATION.cff` and
-   mints a version DOI plus (on the first archived release) a permanent Concept
-   DOI; record that Concept DOI in `CITATION.cff` under `identifiers:` after
-   the first archived release.
-5. On `master`, open a PR setting `include/TRICAL.h`, `library.json`,
-   `idf_component.yml`, and `CITATION.cff` to the next planned version with
-   `TRICAL_VERSION_PRERELEASE "dev"`.
+   and contributors. Publishing a non-prerelease GitHub Release automatically
+   runs [`.github/workflows/publish.yml`](.github/workflows/publish.yml) to
+   publish `sfwa/trical` to the ESP-IDF Component Registry (OIDC) and
+   `sfwa/TRICAL` to the PlatformIO Registry, and triggers Zenodo archiving
+   under the permanent Concept DOI (`10.5281/zenodo.25262644`).
+5. Leave `master` at the released commit — do not open a standalone `-dev`
+   bump PR. Instead, include the bump to the next planned version with
+   `TRICAL_VERSION_PRERELEASE "dev"` (updating `include/TRICAL.h`,
+   `library.json`, `idf_component.yml`, and `CITATION.cff`, and removing
+   `date-released` from `CITATION.cff`) in the first pull request merged after
+   the release.
 
 A published tag is never moved, deleted and re-created, or force-pushed. A
 mistake in a release is fixed by the next release.
@@ -261,11 +266,3 @@ In code, `TRICAL_VERSION` is `MAJOR * 10000 + MINOR * 100 + PATCH`, and
 /* Before 2.1.0. */
 #endif
 ```
-
-## The path to 2.0.0
-
-1. **Packaging and release gates:** `TRICAL_VERSION_*` macros, CMake install
-   rules and consumer tests, synced `setup.py` version, and tag-verified CI.
-2. **`v2.0.0-rc.1`**, tested downstream in embedded flight software and Python
-   pipelines. Blockers found are fixed in a further candidate.
-3. **`v2.0.0`**, from the last candidate with no blockers.

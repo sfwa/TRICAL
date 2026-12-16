@@ -5,6 +5,7 @@
 [![Traceability](https://sfwa-qa.e76.ch/v1/sfwa/TRICAL/trace.svg)](https://sfwa-qa.e76.ch/sfwa/TRICAL)
 [![RAM](https://sfwa-qa.e76.ch/v1/sfwa/TRICAL/ram.svg)](https://sfwa-qa.e76.ch/sfwa/TRICAL)
 [![Stack](https://sfwa-qa.e76.ch/v1/sfwa/TRICAL/stack.svg)](https://sfwa-qa.e76.ch/sfwa/TRICAL)
+[![DOI](https://zenodo.org/badge/github/15094138.svg)](https://doi.org/10.5281/zenodo.25262644)
 
 TRICAL is a real-time scale, bias, and alignment calibration library for
 tri-axial field sensors such as magnetometers and accelerometers.
@@ -400,10 +401,10 @@ constraints, and integrator verification responsibilities.
 TRICAL uses [Semantic Versioning](https://semver.org), sharing the same
 release process as [UKF](https://github.com/sfwa/ukf) and
 [NMPC](https://github.com/sfwa/nmpc). Version numbers start at 2 (the earlier
-UKF-based implementation counts as version 1). This is `2.0.0`, the first
-stable release of TRICAL version 2; use the
-[latest release](https://github.com/sfwa/TRICAL/releases/latest) and
-[pin it by its tag](RELEASING.md#using-a-release).
+UKF-based implementation counts as version 1). Use the
+[latest release](https://github.com/sfwa/TRICAL/releases/latest) (`2.0.0`)
+and [pin it by its tag](RELEASING.md#using-a-release); `master` carries
+`2.0.1-dev` and is not a version to pin.
 
 - [RELEASING.md](RELEASING.md): the compatibility contract (C99 source
   compatibility, compiled static/shared library and `TRICAL_WIDE_TYPE`

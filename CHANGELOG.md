@@ -11,7 +11,15 @@ calibration estimates, convergence, or outlier rejection).
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- Zenodo Concept DOI (`10.5281/zenodo.25262644`) in `CITATION.cff` and live
+  Zenodo DOI badge in `README.md`.
+
+### Changed
+
+- Amended `RELEASING.md` so post-release `-dev` version bumps are folded into
+  the first post-release pull request rather than opened as a standalone PR.
 
 ## [2.0.0] - 2026-12-16
 
