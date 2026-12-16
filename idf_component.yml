@@ -1,4 +1,4 @@
-version: "2.0.0"
+version: "2.0.1-dev"
 description: >-
   Real-time scale, bias, and alignment calibration library for tri-axial field
   sensors (magnetometers and accelerometers) written in zero-allocation ISO C99.
@@ -34,6 +34,7 @@ files:
     - "cmake/**"
     - "docs/**"
     - "library.json"
+    - "paper/**"
     - "python/**"
     - "setup.py"
     - "spec/**"

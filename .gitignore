@@ -37,4 +37,16 @@ __pycache__/
 *.egg-info/
 dist/
 
+# LaTeX paper build artefacts (keep paper/trical.pdf tracked)
+!paper/Makefile
+paper/*.aux
+paper/*.blg
+paper/*.fdb_latexmk
+paper/*.fls
+paper/*.log
+paper/*.out
+paper/*.synctex.gz
+paper/*.tar.gz
+paper/*.toc
+
 .DS_Store
