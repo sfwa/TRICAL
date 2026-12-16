@@ -11,19 +11,30 @@ calibration estimates, convergence, or outlier rejection).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [2.0.0] - 2026-12-16
+
+First stable release of TRICAL version 2, building on `2.0.0-rc.1` with
+`float` as the default `TRICAL_WIDE_TYPE`, hardware and fast software
+`sqrt`/`rsqrt` paths, embedded registry metadata (ESP-IDF, PlatformIO,
+Zephyr), `sfwa/qa` v0.3.0 verification with live status badges, and
+`CITATION.cff` metadata.
+
 ### Added
 
 - Embedded registry metadata for ESP-IDF (`idf_component.yml`, `Kconfig`, and
   dual-mode `CMakeLists.txt`), PlatformIO (`library.json`), and Zephyr
   (`zephyr/module.yml`, `zephyr/Kconfig`, `zephyr/CMakeLists.txt`), plus
   automated `sfwa/trical` / `sfwa/TRICAL` release publishing
-  (`.github/workflows/publish.yml`).
+  (`.github/workflows/publish.yml`) ([#17]).
 - ESP-IDF v5.4 CI builds (`esp32s3` and `esp32c6`) and `compote` component
-  packaging checks, plus CI version synchronization checks for `library.json`
-  and `idf_component.yml`.
-- Live `sfwa/qa` status badges in `README.md` published via GitHub OIDC.
+  packaging checks, plus CI version synchronization checks for `library.json`,
+  `idf_component.yml`, and `CITATION.cff` ([#17], [#18]).
+- Live `sfwa/qa` status badges in `README.md` published via GitHub OIDC ([#17]).
 - Citation metadata in `CITATION.cff` (CFF 1.2.0) with algorithmic paper
-  references and CI version synchronization checks.
+  references and CI version synchronization checks ([#18]).
+- Animated 3D magnetometer calibration comparison GIF in `README.md` ([#19]).
 
 ### Changed
 
@@ -31,19 +42,19 @@ calibration estimates, convergence, or outlier rejection).
   across `include/TRICAL.h`, CMake, ESP-IDF (`CONFIG_TRICAL_WIDE_DOUBLE`), and
   Zephyr (`CONFIG_SFWA_TRICAL_WIDE_DOUBLE`), reducing default
   `sizeof(TRICAL_instance_t)` from 840 B to 568 B. Opt into `double` with
-  `-DTRICAL_WIDE_TYPE=double` or the corresponding Kconfig switch.
+  `-DTRICAL_WIDE_TYPE=double` or the corresponding Kconfig switch ([#20]).
 - Added hardware FP square-root fast paths (`TRICAL_HAVE_HW_SQRTF` /
   `TRICAL_HAVE_HW_SQRTD` under `-fno-math-errno` on Arm VFP/FPv4/FPv5,
   AArch64, x86 SSE/SSE2, and RISC-V F/D) to `TRICAL_NO_LIBM=1` builds,
   emitting single hardware instructions with zero `libm` imports or software
-  helper overhead.
+  helper overhead ([#20]).
 - Replaced the `TRICAL_NO_LIBM` software square-root helpers with a
   two-iteration Heron `_trical_sqrtf` (cold subnormal path, `<= 3 ULP`),
   division-free three-iteration residual-form `_trical_rsqrtf` (`<= 1 ULP`),
   and four-iteration `_trical_sqrtd` (`<= 1 ULP`), and wired `trical_rsqrtf` /
   `trical_rsqrt` into Cholesky, Jacobi eigen, quadric normalisation,
-  reference-field normalisation, and inverse iteration.
-- Upgraded the `sfwa/qa` verification workflow from `v0.2.0` to `v0.3.0`.
+  reference-field normalisation, and inverse iteration ([#20]).
+- Upgraded the `sfwa/qa` verification workflow from `v0.2.0` to `v0.3.0` ([#17]).
 
 ### Numerical changes
 
@@ -90,3 +101,7 @@ The first candidate for `2.0.0`, the first numbered release of TRICAL version 2.
 
 [#12]: https://github.com/sfwa/TRICAL/pull/12
 [#13]: https://github.com/sfwa/TRICAL/pull/13
+[#17]: https://github.com/sfwa/TRICAL/pull/17
+[#18]: https://github.com/sfwa/TRICAL/pull/18
+[#19]: https://github.com/sfwa/TRICAL/pull/19
+[#20]: https://github.com/sfwa/TRICAL/pull/20
