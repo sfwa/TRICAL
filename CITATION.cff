@@ -2,7 +2,8 @@ cff-version: 1.2.0
 type: software
 message: "If you use this software, please cite it using the metadata from this file."
 title: "TRICAL"
-version: "2.0.0-dev"
+version: "2.0.0"
+date-released: "2026-12-16"
 abstract: >-
   Real-time scale, bias, and alignment calibration library for tri-axial field
   sensors such as magnetometers and accelerometers, written in ISO C99 with
