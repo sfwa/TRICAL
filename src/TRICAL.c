@@ -272,6 +272,15 @@ void TRICAL_reset(TRICAL_instance_t *instance) {
     (void)memset(&instance->priv, 0, sizeof(instance->priv));
 }
 
+/* @implements REQ-API-001, REQ-API-012 */
+void TRICAL_begin_session(TRICAL_instance_t *instance) {
+    assert(instance != NULL);
+    instance->priv.candidate_state = 0u;
+    instance->priv.reject_count = 0u;
+    instance->priv.reject_kind = 0u;
+    instance->priv.reject_moved = 0u;
+}
+
 /*
 TRICAL_norm_set:
 Sets the expected field norm (magnitude) of `instance` to `norm`, which must

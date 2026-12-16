@@ -23,6 +23,8 @@ SOFTWARE.
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <cstring>
+#include <limits>
 #include <vector>
 
 /* C++ has no 'restrict' qualifier. Just ignore it. */
@@ -102,6 +104,150 @@ double evaluate(const trical_wide_t quadric[10], const Vec3 &x) {
 }
 
 } /* namespace */
+
+/* Check every entry against a direct sample-by-sample normal equation at
+   an arbitrary linearisation, including translations and shear. */
+/* @verifies REQ-API-008, REQ-API-013 [normal] */
+TEST(Fit, InformationFromAdmittedMoments) {
+    TRICAL_instance_t fit;
+    TRICAL_init(&fit);
+    TRICAL_norm_set(&fit, 53.0f);
+    fit.priv.started = 1u;
+    fit.priv.origin[0] = 2.5f;
+    fit.priv.origin[1] = -1.6f;
+    fit.priv.origin[2] = 0.4f;
+    fit.priv.scale = 48.0f;
+    const float state[12] = {1.5f, 2.5f, 1.0f,
+                             0.1f, 0.05f, 0.01f,
+                             -0.03f, -0.12f, 0.02f,
+                             0.07f, -0.03f, 0.02f};
+    Random rng(71);
+    const auto points = random_points(rng, 50, 0.55);
+    accumulate(points, fit.priv.moments, Vec3{{0, 0, 0}});
+    double mean[45] = {};
+    for (const auto &p : points) {
+        double q[3] = {};
+        for (int i = 0; i < 3; ++i) {
+            for (int j = 0; j < 3; ++j) {
+                const double raw = p[j] * fit.priv.scale + fit.priv.origin[j];
+                q[i] += ((i == j ? 1.0 : 0.0) + state[3+3*i+j]) *
+                        (raw - state[j]) / fit.field_norm;
+            }
+        }
+        const double x = q[0], y = q[1], z = q[2];
+        const double jac[] = {-x, -y, -z, x*x, y*y, z*z, 2*x*y, 2*y*z, 2*z*x};
+        for (int i = 0; i < 9; ++i) {
+            for (int j = 0; j <= i; ++j) {
+                mean[i*(i+1)/2+j] += jac[i] * jac[j] / points.size();
+            }
+        }
+    }
+    float gram[45];
+    unsigned int used;
+    unsigned char before[sizeof(fit)];
+    std::memcpy(before, &fit, sizeof(fit));
+    ASSERT_EQ(TRICAL_information_get(&fit, state, gram, &used), 1);
+    EXPECT_EQ(used, points.size());
+    EXPECT_EQ(std::memcmp(&fit, before, sizeof(fit)), 0);
+    for (int i = 0; i < 45; ++i) {
+        EXPECT_NEAR(gram[i], mean[i], 3e-6) << i;
+    }
+}
+
+/* @verifies REQ-API-008, REQ-API-013 [normal, robustness] */
+TEST(Fit, InformationUsesCellQuotasAndResets) {
+    TRICAL_instance_t fit;
+    TRICAL_init(&fit);
+    float gram[45];
+    unsigned int used = 321u;
+    EXPECT_EQ(TRICAL_information_get(&fit, nullptr, gram, &used), 0);
+    EXPECT_EQ(used, 0u);
+    const float m[3] = {1, 0, 0};
+    for (int i = 0; i < 2048; ++i) {
+        TRICAL_estimate_update(&fit, m, nullptr);
+    }
+    ASSERT_EQ(TRICAL_information_get(&fit, nullptr, gram, &used), 1);
+    EXPECT_GT(used, 0u);
+    EXPECT_LT(used, TRICAL_measurement_count_get(&fit));
+    /* Rank one. No contribution from a prior on any other direction. */
+    for (int i = 0; i < 45; ++i) {
+        const double expected = (i == 0 || i == 9) ? 1 : (i == 6 ? -1 : 0);
+        EXPECT_NEAR(gram[i], expected, 1e-5);
+    }
+    float invalid[12] = {};
+    invalid[5] = std::numeric_limits<float>::quiet_NaN();
+    EXPECT_EQ(TRICAL_information_get(&fit, invalid, gram, nullptr), 0);
+    TRICAL_reset(&fit);
+    EXPECT_EQ(TRICAL_information_get(&fit, nullptr, gram, &used), 0);
+    EXPECT_EQ(used, 0u);
+}
+
+/* @verifies REQ-API-013 [robustness] */
+TEST(Fit, InformationChecksInputsAndSaturatesWeight) {
+    TRICAL_instance_t fit;
+    TRICAL_init(&fit);
+    const float m[3] = {1, 0, 0};
+    TRICAL_estimate_update(&fit, m, nullptr);
+    float gram[45];
+    unsigned int used = 1u;
+    EXPECT_EQ(TRICAL_information_get(nullptr, nullptr, gram, &used), 0);
+    EXPECT_EQ(used, 0u);
+    EXPECT_EQ(TRICAL_information_get(&fit, nullptr, nullptr, nullptr), 0);
+    EXPECT_EQ(TRICAL_information_get(&fit, nullptr, gram, nullptr), 1);
+    for (float invalid : {std::numeric_limits<float>::quiet_NaN(),
+                          TRICAL_NORM_MIN / 2.0f, TRICAL_NORM_MAX * 2.0f}) {
+        fit.field_norm = invalid;
+        EXPECT_EQ(TRICAL_information_get(&fit, nullptr, gram, &used), 0);
+        EXPECT_EQ(used, 0u);
+    }
+    fit.field_norm = 1.0f;
+    fit.priv.moments[0] = std::numeric_limits<trical_wide_t>::infinity();
+    EXPECT_EQ(TRICAL_information_get(&fit, nullptr, gram, &used), 0);
+    fit.priv.moments[0] = 0;
+    EXPECT_EQ(TRICAL_information_get(&fit, nullptr, gram, &used), 0);
+    fit.priv.moments[0] = 1.5;
+    ASSERT_EQ(TRICAL_information_get(&fit, nullptr, gram, &used), 1);
+    EXPECT_EQ(used, 1u);
+    fit.priv.moments[0] = 2 * static_cast<trical_wide_t>(
+        std::numeric_limits<unsigned int>::max());
+    ASSERT_EQ(TRICAL_information_get(&fit, nullptr, gram, &used), 1);
+    EXPECT_EQ(used, std::numeric_limits<unsigned int>::max());
+}
+
+/* At fixed inclination a yaw sweep has four null directions, even though
+   every axis has a nonzero component and many cells have been admitted. */
+/* @verifies REQ-API-008, REQ-API-013 [robustness] */
+TEST(Fit, InformationPreservesYawSweepNulls) {
+    TRICAL_instance_t fit;
+    TRICAL_init(&fit);
+    for (int i = 0; i < 256; ++i) {
+        const double angle = 0.025 * i;
+        const float sample[3] = {static_cast<float>(0.8 * std::cos(angle)),
+                                 static_cast<float>(0.8 * std::sin(angle)), 0.6f};
+        TRICAL_estimate_update(&fit, sample, nullptr);
+    }
+    const float identity[12] = {};
+    float packed[45];
+    unsigned int used;
+    ASSERT_EQ(TRICAL_information_get(&fit, identity, packed, &used), 1);
+    ASSERT_GT(used, 32u);
+    const double nulls[4][9] = {
+        {1.2, 0, 0, 0, 0, 0, 0, 0, 1},
+        {0, 1.2, 0, 0, 0, 0, 0, 1, 0},
+        {0, 0, 0.6, 0, 0, 1, 0, 0, 0},
+        {0, 0, 0.64, 0.6, 0.6, 0, 0, 0, 0}
+    };
+    for (const auto &v : nulls) {
+        for (int i = 0; i < 9; ++i) {
+            double gv = 0;
+            for (int j = 0; j < 9; ++j) {
+                const int k = (i >= j) ? i*(i+1)/2+j : j*(j+1)/2+i;
+                gv += packed[k] * v[j];
+            }
+            EXPECT_NEAR(gv, 0.0, 1e-5);
+        }
+    }
+}
 
 /* The running sums are the sums of all monomials of degree <= 4 */
 /* @verifies REQ-FIT-001, REQ-FIT-003 [normal] */

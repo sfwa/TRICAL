@@ -119,3 +119,25 @@ rationale = "Executes in strictly bounded single-precision arithmetic on the rea
 verification = ["test"]
 test_types = ["normal", "robustness"]
 spec_ref = "src/TRICAL.c#TRICAL_measurement_calibrate"
+
+[[requirement]]
+id = "REQ-API-012"
+level = "LLR"
+parent = "REQ-API-001"
+title = "Resume observations on the same sensor"
+text = "TRICAL_begin_session shall clear the pending glitch candidate and outlier run while preserving accumulated measurements, cell quotas, pending refit, configuration and estimates."
+rationale = "Samples across a gap cannot confirm each other as consecutive readings."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "src/TRICAL.c#TRICAL_begin_session"
+
+[[requirement]]
+id = "REQ-API-013"
+level = "LLR"
+parent = "REQ-API-008"
+title = "Admitted calibration geometry"
+text = "TRICAL_information_get shall compute the packed lower triangle of the mean local nine-parameter Jacobian Gram matrix from admitted moments, using the supplied linearization or the current estimate. It shall preserve the instance, optionally return the floored admitted weight saturated at UINT_MAX, and return zero with zero reported weight on missing data, invalid norm, unusable weight or unrepresentable results."
+rationale = "A caller can identify weakly constrained combinations of bias and symmetric scale terms independently of the prior."
+verification = ["test"]
+test_types = ["normal", "robustness"]
+spec_ref = "src/fit.c#TRICAL_information_get"

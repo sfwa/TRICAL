@@ -22,6 +22,7 @@ SOFTWARE.
 
 #include <assert.h>
 #include <float.h>
+#include <limits.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -616,6 +617,113 @@ const trical_wide_t theta[10], trical_wide_t y[10]) {
         }
         y[i] = (trical_wide_t)TRICAL_XI_COEF[i] * s * scale;
     }
+}
+
+/*
+Write one row of B, J = B xi, where xi is the quadric basis of the raw
+normalised coordinates. Each Jacobian entry is a product of two affine
+forms selected from (x,y,z,-1) in calibrated coordinates. Generate rows
+as needed instead of storing B or the dense moment matrix.
+*/
+/* @implements REQ-API-013 */
+static void _information_row(const trical_wide_t affine[16],
+unsigned int row, trical_wide_t out[10]) {
+    static const unsigned char factors[9][2] = {
+        {0u, 3u}, {1u, 3u}, {2u, 3u}, {0u, 0u}, {1u, 1u},
+        {2u, 2u}, {0u, 1u}, {1u, 2u}, {2u, 0u}
+    };
+    const trical_wide_t *a = &affine[4u * factors[row][0]];
+    const trical_wide_t *b = &affine[4u * factors[row][1]];
+    const trical_wide_t k = (row < 6u) ? (trical_wide_t)1 : (trical_wide_t)2;
+    const trical_wide_t half = (trical_wide_t)0.5 * k;
+    unsigned int i;
+
+    /* xi = (xx, yy, zz, 2yz, 2xz, 2xy, 2x, 2y, 2z, 1). */
+    for (i = 0u; i < 3u; i++) {
+        out[i] = k * a[i] * b[i];
+        out[6u + i] = half * (a[i] * b[3] + a[3] * b[i]);
+    }
+    out[3] = half * (a[1] * b[2] + a[2] * b[1]);
+    out[4] = half * (a[0] * b[2] + a[2] * b[0]);
+    out[5] = half * (a[0] * b[1] + a[1] * b[0]);
+    out[9] = k * a[3] * b[3];
+}
+
+/* @implements REQ-API-013 */
+static int _information_project(const TRICAL_instance_t *instance,
+const float linearization[TRICAL_STATE_DIM], float information[45]) {
+    trical_wide_t affine[16] = {0};
+    trical_wide_t row[10];
+    trical_wide_t product[10];
+    const float *state;
+    trical_wide_t inv_norm;
+    unsigned int i;
+    unsigned int j;
+    unsigned int index = 0u;
+    int ok = 1;
+
+    state = (linearization != NULL) ? linearization : instance->state;
+    inv_norm = (trical_wide_t)1 / (trical_wide_t)instance->field_norm;
+    /* q = (I+D) (scale * raw_normalised + origin - b) / field_norm. */
+    for (i = 0u; i < 3u; i++) {
+        for (j = 0u; j < 3u; j++) {
+            const trical_wide_t a = inv_norm *
+                ((trical_wide_t)state[3u + 3u * i + j] +
+                 ((i == j) ? (trical_wide_t)1 : (trical_wide_t)0));
+            affine[4u * i + j] = a * (trical_wide_t)instance->priv.scale;
+            affine[4u * i + 3u] += a *
+                ((trical_wide_t)instance->priv.origin[j] - (trical_wide_t)state[j]);
+        }
+    }
+    affine[15] = (trical_wide_t)-1;
+    /* B E[xi xi'] B', packed by rows. */
+    for (i = 0u; i < 9u; i++) {
+        _information_row(affine, i, row);
+        _trical_moment_product(instance->priv.moments, row, product);
+        for (j = 0u; j <= i; j++) {
+            trical_wide_t entry;
+            _information_row(affine, j, row);
+            entry = _dot10(row, product);
+            if (_wide_isfloat(entry) == 0) {
+                ok = 0;
+                break;
+            }
+            information[index] = (float)entry;
+            index++;
+        }
+        if (ok == 0) {
+            break;
+        }
+    }
+    return ok;
+}
+
+/* @implements REQ-API-008, REQ-API-013 */
+int TRICAL_information_get(const TRICAL_instance_t *instance,
+const float linearization[TRICAL_STATE_DIM], float information[45],
+unsigned int *admitted) {
+    unsigned int weight = 0u;
+    int ok = 0;
+
+    if ((instance != NULL) && (information != NULL) &&
+            (instance->priv.started != 0u) &&
+            (_float_isfinite(instance->field_norm) != 0) &&
+            (instance->field_norm >= TRICAL_NORM_MIN) &&
+            (instance->field_norm <= TRICAL_NORM_MAX)) {
+        const trical_wide_t count = instance->priv.moments[0];
+
+        if ((_wide_isfinite(count) != 0) && (count >= (trical_wide_t)1)) {
+            ok = _information_project(instance, linearization, information);
+            if (ok != 0) {
+                weight = (count >= (trical_wide_t)UINT_MAX) ?
+                         UINT_MAX : (unsigned int)count;
+            }
+        }
+    }
+    if (admitted != NULL) {
+        *admitted = weight;
+    }
+    return ok;
 }
 
 /*

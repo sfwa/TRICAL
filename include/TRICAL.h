@@ -216,6 +216,16 @@ and measurement count are not affected.
 void TRICAL_reset(TRICAL_instance_t *instance);
 
 /*
+TRICAL_begin_session:
+Resume the same sensor and fit after a gap in observations. Discard a possible
+one-sample glitch waiting for confirmation and end any run of outliers. Keep
+the admitted measurements, cell quotas, pending refit and calibration. Use
+TRICAL_reset instead if the physical sensor or its response has changed.
+*/
+/* @implements REQ-API-001, REQ-API-012 */
+void TRICAL_begin_session(TRICAL_instance_t *instance);
+
+/*
 TRICAL_norm_set:
 Sets the expected field norm (magnitude) of `instance` to `norm`, which must
 be between TRICAL_NORM_MIN and TRICAL_NORM_MAX. Calibrated measurements are
@@ -284,6 +294,30 @@ Returns the number of valid (finite) measurements previously provided to
 */
 /* @implements REQ-API-004, REQ-API-007 */
 unsigned int TRICAL_measurement_count_get(const TRICAL_instance_t *instance);
+
+/*
+TRICAL_information_get
+Compute the mean J'J of the measurements admitted to the current fit.
+For q = (x,y,z) = (I+D)(measurement-b)/field_norm, the residual is
+(q'q - 1)/2 and J = (-x,-y,-z, xx,yy,zz, 2xy,2yz,2zx). These are LOCAL
+parameters in corrected coordinates: delta q = S q - d with S symmetric.
+Use a supplied bias and D in the usual TRICAL state format as linearization,
+or NULL to use the instance's current estimate.
+
+The lower triangle is packed in rows, at row*(row+1)/2 + column. If non-NULL,
+admitted receives the accumulated weight rounded down (after cell quotas,
+outlier rejection and any halving of the sums), saturated at UINT_MAX.
+This diagnostic excludes the prior, diagonal shifts and directional references.
+It is a geometric Gram matrix, without noise whitening or debiasing. Noise can
+excite weak directions and roundoff can produce small negative eigenvalues.
+
+Returns 1 on success, 0 on missing data or invalid arithmetic. Ignore the
+matrix on failure. The query is read-only and must not overlap an update.
+*/
+/* @implements REQ-API-008, REQ-API-013 */
+int TRICAL_information_get(const TRICAL_instance_t *instance,
+const float linearization[TRICAL_STATE_DIM], float information[45],
+unsigned int *admitted);
 
 /*
 TRICAL_estimate_update
