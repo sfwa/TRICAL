@@ -611,11 +611,11 @@ unsigned int row, trical_wide_t out[10]) {
     /* xi = (xx, yy, zz, 2yz, 2xz, 2xy, 2x, 2y, 2z, 1). */
     for (i = 0u; i < 3u; i++) {
         out[i] = k * a[i] * b[i];
-        out[6u + i] = half * (a[i] * b[3] + a[3] * b[i]);
+        out[6u + i] = half * ((a[i] * b[3]) + (a[3] * b[i]));
     }
-    out[3] = half * (a[1] * b[2] + a[2] * b[1]);
-    out[4] = half * (a[0] * b[2] + a[2] * b[0]);
-    out[5] = half * (a[0] * b[1] + a[1] * b[0]);
+    out[3] = half * ((a[1] * b[2]) + (a[2] * b[1]));
+    out[4] = half * ((a[0] * b[2]) + (a[2] * b[0]));
+    out[5] = half * ((a[0] * b[1]) + (a[1] * b[0]));
     out[9] = k * a[3] * b[3];
 }
 
@@ -638,10 +638,10 @@ const float linearization[TRICAL_STATE_DIM], float information[45]) {
     for (i = 0u; i < 3u; i++) {
         for (j = 0u; j < 3u; j++) {
             const trical_wide_t a = inv_norm *
-                ((trical_wide_t)state[3u + 3u * i + j] +
+                ((trical_wide_t)state[3u + (3u * i) + j] +
                  ((i == j) ? (trical_wide_t)1 : (trical_wide_t)0));
-            affine[4u * i + j] = a * (trical_wide_t)instance->priv.scale;
-            affine[4u * i + 3u] += a *
+            affine[(4u * i) + j] = a * (trical_wide_t)instance->priv.scale;
+            affine[(4u * i) + 3u] += a *
                 ((trical_wide_t)instance->priv.origin[j] - (trical_wide_t)state[j]);
         }
     }
@@ -686,7 +686,7 @@ unsigned int *admitted) {
             ok = _information_project(instance, linearization, information);
             if (ok != 0) {
                 weight = (count >= (trical_wide_t)UINT_MAX) ?
-                         UINT_MAX : (unsigned int)count;
+                         (unsigned int)UINT_MAX : (unsigned int)count;
             }
         }
     }
