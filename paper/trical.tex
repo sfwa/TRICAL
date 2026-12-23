@@ -594,7 +594,7 @@ where $\mat{C} = \mat{M} - \lambda\mat{N}_H + w\mat{Q} + \delta\mat{I}_{10}$ is 
     \mathrm{Var}(s_m) = \frac{\hat{\sigma}_x^2\,(\vect{\theta}^\top \mat{N}_T \vect{\theta})}{W}\,\norm{\mat{L}^{-1}\mat{P}_{\perp}\vect{j}_m}^2, \qquad m = 0,\dots,11,
     \label{eq:state_var}
 \end{equation}
-where $\vect{j}_m^\top$ is the $m$-th row of $\mat{J}_{\vect{\phi}}$. If $W < 10$ or the factorisation fails, conservative fallback variances are returned ($B^2$ for bias components and $1.0$ for scale entries).
+where $\vect{j}_m^\top$ is the $m$-th row of $\mat{J}_{\vect{\phi}}$. Nominal variances, equivalent to standard deviations of $10\%$, are returned instead if no measurement has been accumulated yet ($W < 1$), if the caller has modified \code{state} since it was last published, or if the computation fails (for instance because $\mat{C}$ cannot be factorised): $10^{-2} B^2 / \zeta$ for the bias components and $10^{-2}\,\zeta$ for the scale entries, where $\zeta = \frac{1}{3}\fnorm{\mat{I}_3 + \hat{\mat{D}}}^2$ is the mean squared singular value of the current scale matrix ($\zeta = 1$ if $\hat{\mat{D}} = \mat{0}$).
 
 %------------------------------------------------------------------------------
 % FORMAL ALGORITHMS 1, 2, 3
