@@ -315,8 +315,10 @@ trical_wide_t w[3], trical_wide_t v[9]) {
         for (i = 3u; i > 0u; i--) {
             /* r is left out of the rotation in the plane of p and q */
             const unsigned int r = i - 1u;
-            const unsigned int p = (r == 0u) ? 1u : 0u;
-            const unsigned int q = (r == 2u) ? 1u : 2u;
+            const unsigned int p =
+                (r == 0u) ? (unsigned int)1u : (unsigned int)0u;
+            const unsigned int q =
+                (r == 2u) ? (unsigned int)1u : (unsigned int)2u;
             const trical_wide_t apq = m[r];
             trical_wide_t theta;
             trical_wide_t t;
