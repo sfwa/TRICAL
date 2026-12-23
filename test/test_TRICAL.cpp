@@ -73,6 +73,38 @@ TEST(TRICAL, Initialisation) {
     }
 }
 
+/* @verifies REQ-API-001, REQ-API-012 [normal, robustness] */
+TEST(TRICAL, SessionGapKeepsEvidenceButNeverConfirmsOldGlitch) {
+    TRICAL_instance_t cal;
+    TRICAL_init(&cal);
+    const float a[] = {1, 0, 0};
+    const float b[] = {0, 1, 0};
+    const float c[] = {0, 0, 1};
+    TRICAL_estimate_update(&cal, a, nullptr);
+    TRICAL_estimate_update(&cal, b, nullptr);
+    ASSERT_NE(cal.priv.candidate_state, 0u);
+    cal.priv.reject_count = 4u;
+    cal.priv.reject_kind = 1u;
+    cal.priv.reject_moved = 1u;
+    const unsigned int pending = cal.priv.pending;
+    const unsigned int first_cell = cal.priv.cell_count[0];
+    TRICAL_begin_session(&cal);
+    EXPECT_EQ(cal.priv.pending, pending);
+    EXPECT_EQ(cal.priv.cell_count[0], first_cell);
+    EXPECT_EQ(cal.priv.reject_kind, 0u);
+    EXPECT_EQ(cal.priv.reject_moved, 0u);
+    EXPECT_EQ(cal.priv.reject_count, 0u);
+    EXPECT_EQ(cal.priv.candidate_state, 0u);
+    EXPECT_EQ(TRICAL_measurement_count_get(&cal), 2u);
+    TRICAL_estimate_update(&cal, c, nullptr);
+    float gram[45];
+    unsigned int used;
+    ASSERT_EQ(TRICAL_information_get(&cal, nullptr, gram, &used), 1);
+    EXPECT_EQ(used, 1u);
+    EXPECT_EQ(gram[0], 1.0f);
+    EXPECT_EQ(gram[2], 0.0f);
+}
+
 /* Check that the field norm can be set and read */
 /* @verifies REQ-API-004, REQ-API-005 [normal] */
 TEST(TRICAL, NormGetSet) {

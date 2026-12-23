@@ -7,8 +7,8 @@ schema_version = 1
 id = "DEV-TRICAL-001"
 rule = "misra-c2012-8.7"
 files = ["src/TRICAL.c"]
-rationale = "Public C99 API functions (`TRICAL_init`, `TRICAL_reset`, `TRICAL_norm_set`, `TRICAL_norm_get`, `TRICAL_noise_set`, `TRICAL_noise_get`, `TRICAL_noise_estimate_get`, `TRICAL_measurement_count_get`, `TRICAL_estimate_update`, `TRICAL_estimate_get`, `TRICAL_estimate_get_ext`, `TRICAL_measurement_calibrate`) must have external linkage for library callers even when cppcheck analyzes a single translation unit."
-mitigation = "Every external-linkage symbol in `src/TRICAL.c` is declared in the public header `include/TRICAL.h` and exercised by unit tests, bare-metal target tests, and Python ctypes bindings; all helper functions in `src/TRICAL.c` have `static` internal linkage."
+rationale = "Public C99 API functions (`TRICAL_init`, `TRICAL_reset`, `TRICAL_begin_session`, `TRICAL_norm_set`, `TRICAL_norm_get`, `TRICAL_noise_set`, `TRICAL_noise_get`, `TRICAL_noise_estimate_get`, `TRICAL_measurement_count_get`, `TRICAL_estimate_update`, `TRICAL_estimate_get`, `TRICAL_estimate_get_ext`, `TRICAL_measurement_calibrate`) must have external linkage for library callers even when cppcheck analyzes a single translation unit."
+mitigation = "Every external-linkage symbol in `src/TRICAL.c` is declared in the public header `include/TRICAL.h` and exercised by unit tests, bare-metal target tests, and (except `TRICAL_begin_session`) Python ctypes bindings; all helper functions in `src/TRICAL.c` have `static` internal linkage."
 approved_by = "sfwa/TRICAL maintainers"
 
 [[deviation]]
@@ -23,8 +23,8 @@ approved_by = "sfwa/TRICAL maintainers"
 id = "DEV-TRICAL-003"
 rule = "misra-c2012-8.7"
 files = ["src/fit.c"]
-rationale = "Five internal solver helpers (`_trical_moments_shift`, `_trical_moment_product`, `_trical_quadric_from_calibration`, `_trical_polar_rotation`, `_trical_recentre`) are called by library code only within `src/fit.c` (`_trical_moment_product`: not at all), but intentionally keep external linkage via `src/fit.h` so white-box unit tests (`test/test_fit.cpp`, `test/test_coverage.cpp`) can directly verify low-level algorithmic requirements (`REQ-FIT-004`, `REQ-FIT-005`, `REQ-FIT-008`, `REQ-FIT-010`, `REQ-FIT-013`)."
-mitigation = "All five symbols are prefixed with `_trical_`, declared only in the private internal header `src/fit.h` (never exposed in `include/TRICAL.h`), and exercised directly by traced unit tests with 100% MC/DC coverage. All other file-local helpers in `src/fit.c` use `static` internal linkage."
+rationale = "Five internal solver helpers (`_trical_moments_shift`, `_trical_moment_product`, `_trical_quadric_from_calibration`, `_trical_polar_rotation`, `_trical_recentre`) are called by library code only within `src/fit.c`, but intentionally keep external linkage via `src/fit.h` so white-box unit tests (`test/test_fit.cpp`, `test/test_coverage.cpp`) can directly verify low-level algorithmic requirements (`REQ-FIT-004`, `REQ-FIT-005`, `REQ-FIT-008`, `REQ-FIT-010`, `REQ-FIT-013`). The public C99 API function `TRICAL_information_get` is defined in the same file, and must have external linkage for library callers (see DEV-TRICAL-001)."
+mitigation = "All five symbols are prefixed with `_trical_`, declared only in the private internal header `src/fit.h` (never exposed in `include/TRICAL.h`), and exercised directly by traced unit tests with 100% MC/DC coverage. `TRICAL_information_get` is declared in the public header `include/TRICAL.h` and exercised by unit tests and bare-metal target tests. All other file-local helpers in `src/fit.c` use `static` internal linkage."
 approved_by = "sfwa/TRICAL maintainers"
 
 [[deviation]]

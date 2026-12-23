@@ -22,7 +22,7 @@ Owned pre-qualified source artifacts:
 - Fixed-size dense linear algebra kernels: `src/linalg.h`
 - Public API, cell gating, outlier/glitch rejection, and state lifecycle: `src/TRICAL.c`
 - Moment accumulation, hyper-accurate Taubin ellipsoid fitting, polar rotation alignment,
-  and covariance/variance propagation: `src/fit.c`
+  covariance/variance propagation, and calibration geometry: `src/fit.c`
 
 Explicitly outside the pre-qualified flight boundary:
 - Host unit tests (`test/*.cpp`, `test/support.h`), benchmark (`test/benchmark.c`), and
@@ -97,6 +97,9 @@ outputs, source-to-object-code verification (DAL A), and formal SQA/SOI records.
     larger shift if need be, within `TRICAL_FIT_BUDGET`), one 3×3 eigendecomposition, and 12
     forward substitutions for analytic variance propagation; call from a
     background/telemetry rate task rather than a tight ISR loop.
+  - `TRICAL_information_get`: O(1) bounded work (at most 9 products with the 10×10 moment
+    matrix and 45 ten-term dot products, plus their operands), which takes about as long
+    as `TRICAL_estimate_get_ext`; call it from the same kind of task.
 - **Zero Recursion & Zero Dynamic Dispatch:** Verified acyclic static call graph (`0`
   recursion cycles, `0` indirect function calls) by `sfwa-qa resources` and
   `sfwa-qa coupling`.
@@ -120,13 +123,13 @@ outputs, source-to-object-code verification (DAL A), and formal SQA/SOI records.
     `12 B`, `8 B` respectively; conservative `16 B` upper bound applied to each).
   - Measured CI baseline (`libTRICALstatic.a`, `TRICAL_WIDE_TYPE=double`, Arm GNU 14.3.1,
     CMake Release `-O3` + target flags):
-    - Flash: `28,308 B` (budget `36,864 B`; `-Os` is `13,620 B`, `-O2` is `15,684 B`)
+    - Flash: `29,580 B` (budget `36,864 B`; `-Os` is `14,332 B`, `-O2` is `16,508 B`)
     - Static RAM: `0 B` (`.data = 0 B`, `.bss = 0 B`, `.noinit = 0 B`; budget `0 B`)
     - Maximum single-function stack frame: `2,160 B` (`_trical_variance`; budget `3,584 B`)
     - Worst-case static call-path stack depth: `2,568 B` (exact upper bound, `0`
       unresolved external/indirect calls; budget `4,608 B`)
     - QEMU Cortex-M7 (`mps2-an500`, `DIV_0_TRP=1`, `UNALIGN_TRP=1`) runtime stack
-      high-water mark: `3,128 B` (budget `8,192 B`)
+      high-water mark: `3,112 B` (budget `8,192 B`)
   - Exact per-commit figures are continuously re-verified and recorded in
     `resources.json` and `target_svr.json`.
 
@@ -136,13 +139,14 @@ outputs, source-to-object-code verification (DAL A), and formal SQA/SOI records.
 
 - **Non-NULL Pointers:** All pointer arguments (`instance`, `measurement`,
   `bias_estimate`, `scale_estimate`, `bias_estimate_variance`,
-  `scale_estimate_variance`, `calibrated_measurement`) must be non-NULL, except
-  `reference_field` in `TRICAL_estimate_update`, which may be `NULL` (or equal to
-  `measurement`).
+  `scale_estimate_variance`, `calibrated_measurement`, `information`) must be non-NULL,
+  except `reference_field` in `TRICAL_estimate_update`, which may be `NULL` (or equal to
+  `measurement`), and `linearization` and `admitted` in `TRICAL_information_get`, which
+  may be `NULL`.
 - **Initialization Before Use:** `TRICAL_init(instance)` must be called before any other
   API function on `instance`.
-- **No Invalid Output Aliasing:** In `TRICAL_estimate_get` and `TRICAL_estimate_get_ext`,
-  all output buffer pointers must be distinct (non-aliasing). In
+- **No Invalid Output Aliasing:** In `TRICAL_estimate_get`, `TRICAL_estimate_get_ext` and
+  `TRICAL_information_get`, all output buffer pointers must be distinct (non-aliasing). In
   `TRICAL_measurement_calibrate`, `measurement` and `calibrated_measurement` **may**
   alias identically.
 - **Raw Sensor Input Rule:** Pass only **raw** sensor measurements to
@@ -164,6 +168,11 @@ outputs, source-to-object-code verification (DAL A), and formal SQA/SOI records.
   published state), non-finite or zero-length `reference_field` vectors, isolated
   glitches, and out-of-range spikes; automatically restarts estimation on sustained
   multi-location sensor shifts (`TRICAL_REJECT_LIMIT`).
+- `TRICAL_information_get`: Returns `0`, and a weight of `0` through `admitted`, if
+  `instance` or `information` is `NULL`, no measurement has been admitted, the public
+  `field_norm` is unusable, or an entry of the matrix is not a finite `float` (for example,
+  because `linearization` is not finite). The caller must then ignore `information`. It
+  never modifies the instance.
 - Internal Solvers: Cholesky factorization rejects non-positive or `NaN` pivots; quadric
   conversion rejects non-ellipsoids, extreme axis ratios (`> TRICAL_AXIS_RATIO_MAX`), and
   implausible ellipsoid sizes; `_publish` verifies every published bias and scale entry is
@@ -189,7 +198,8 @@ outputs, source-to-object-code verification (DAL A), and formal SQA/SOI records.
     (external linkage of public C99 API entry points under Rule 8.7), `DEV-TRICAL-002`
     (intentional `memcmp` bit-pattern equality checks on contiguous floating-point state
     and quadric arrays under Rule 21.16), `DEV-TRICAL-003` (external linkage of five
-    internal `src/fit.h` helpers for white-box unit tests under Rule 8.7), and
+    internal `src/fit.h` helpers for white-box unit tests, and of the public
+    `TRICAL_information_get` in the same file, under Rule 8.7), and
     `DEV-TRICAL-004` (`TRICAL_WIDE_CAT_` token pasting in `src/linalg.h` for compile-time
     `TRICAL_WIDE_TYPE` detection under Rule 20.10).
   - Open-source `cppcheck` covers a subset of MISRA C:2012 rules (~131 rules, 0

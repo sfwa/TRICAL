@@ -105,6 +105,36 @@ static void next_direction(float u[3]) {
     }
 }
 
+/*
+The geometry of the admitted readings. After a full tumble it is positive
+definite: they constrain all nine parameters. A gap in the readings takes
+nothing away from it.
+*/
+/* @verifies REQ-API-012, REQ-API-013 [normal] (test_target_baremetal) */
+static int check_information(void) {
+    /* static, so as not to count towards the stack that is being measured */
+    static float before[45], after[45];
+    static trical_wide_t full[81];
+    unsigned int admitted = 0u, admitted_after = 0u;
+    unsigned int i, j;
+
+    CHECK(TRICAL_information_get(&g_cal, NULL, before, &admitted) == 1);
+    CHECK(admitted > 200u && admitted <= 240u);
+    for (i = 0; i < 9; i++) {
+        for (j = 0; j <= i; j++) {
+            full[i * 9 + j] = (trical_wide_t)before[i * (i + 1) / 2 + j];
+        }
+    }
+    CHECK(trical_cholesky(full, 9u) == 0);
+
+    TRICAL_begin_session(&g_cal);
+    CHECK(TRICAL_information_get(&g_cal, NULL, after, &admitted_after) == 1);
+    CHECK(admitted_after == admitted);
+    CHECK(memcmp(after, before, sizeof(after)) == 0);
+
+    return 0;
+}
+
 /* @verifies REQ-API-003, REQ-API-010, REQ-EST-001, REQ-FIT-011, REQ-FIT-017, REQ-FIT-018, REQ-FIT-020, CON-001, CON-003 [normal] (test_target_baremetal) */
 static int test_tumble_convergence_and_reference(void) {
     /*
@@ -142,6 +172,10 @@ static int test_tumble_convergence_and_reference(void) {
     CHECK(TRICAL_measurement_count_get(&g_cal) == 240u);
     CHECK(TRICAL_noise_estimate_get(&g_cal) > 0.0f);
     CHECK(TRICAL_noise_estimate_get(&g_cal) < 1.0f);
+
+    if (check_information() != 0) {
+        return 1;
+    }
 
     TRICAL_estimate_get_ext(&g_cal, bias, scale, bias_var, scale_var);
     for (i = 0; i < 3; i++) {
