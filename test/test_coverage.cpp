@@ -201,7 +201,7 @@ TEST(Fit, QuadricAndPolarOverflowGuards) {
     {
         const trical_wide_t q_inf_rho[10] = { 1, 1, 1, 0, 0, 0, kMaxW, 0, 0, -1 };
         trical_wide_t c[3], a[9];
-        EXPECT_EQ(-1, _trical_quadric_to_calibration(q_inf_rho, c, a, nullptr));
+        EXPECT_EQ(-1, _trical_quadric_to_calibration(q_inf_rho, c, a));
     }
 
     /* _trical_quadric_to_calibration: finite rho > 0, non-finite centre[i] (subnormal w0) */
@@ -214,7 +214,7 @@ TEST(Fit, QuadricAndPolarOverflowGuards) {
             : static_cast<trical_wide_t>(1e-12);
         const trical_wide_t q_inf_c[10] = { w0, w0, w0, 0, 0, 0, qx, 0, 0, 0 };
         trical_wide_t c[3], a[9];
-        EXPECT_EQ(-1, _trical_quadric_to_calibration(q_inf_c, c, a, nullptr));
+        EXPECT_EQ(-1, _trical_quadric_to_calibration(q_inf_c, c, a));
     }
 
     /* _trical_quadric_to_calibration: finite rho & centre, non-finite d[i] = sqrt(w/rho) */
@@ -229,7 +229,7 @@ TEST(Fit, QuadricAndPolarOverflowGuards) {
             w_big, w_big, w_big, 0, 0, 0, 0, 0, 0, q0_tiny
         };
         trical_wide_t c[3], a[9];
-        EXPECT_EQ(-1, _trical_quadric_to_calibration(q_inf_d, c, a, nullptr));
+        EXPECT_EQ(-1, _trical_quadric_to_calibration(q_inf_d, c, a));
     }
 
     /* _trical_polar_rotation: norm1 == +Inf */
@@ -386,12 +386,17 @@ TEST(Fit, PriorAndRegularisationEdgeCases) {
         TRICAL_instance_t cal;
         TRICAL_init(&cal);
         ASSERT_EQ(0, _trical_start(&cal, nullptr));
+        /* small ellipsoids, so that only the terms in x^4 overflow in the
+           misfit, whatever order they are added up in */
         for (int i = 0; i < 10; i++) {
-            cal.priv.quadric_prior[i] *= static_cast<trical_wide_t>(10);
-            cal.priv.quadric[i] *= static_cast<trical_wide_t>(10);
+            const trical_wide_t factor =
+                static_cast<trical_wide_t>((i < 9) ? 40 : 2);
+
+            cal.priv.quadric_prior[i] *= factor;
+            cal.priv.quadric[i] *= factor;
         }
         cal.priv.moments[0] = static_cast<trical_wide_t>(10);
-        cal.priv.moments[4] = static_cast<trical_wide_t>(0.15) * kMaxW;
+        cal.priv.moments[4] = static_cast<trical_wide_t>(0.0125) * kMaxW;
         cal.priv.moments[20] = kMaxW;
         _trical_refit(&cal);
         EXPECT_TRUE(state_is_finite(cal));
@@ -635,8 +640,8 @@ TEST(Fit, RefitAndRepublishDefensivePaths) {
 }
 
 /*
-Verify _trical_variance fallback, guard, boundary-perturbation, slope-overflow,
-NaN result preservation, and result-clamping paths.
+Verify _trical_variance fallback, guard, axis-ratio boundary, overflow,
+result-clamping, and NaN result preservation paths.
 */
 /* @verifies REQ-API-008, REQ-API-010, REQ-FIT-018, REQ-FIT-019, REQ-FIT-020 [robustness] */
 TEST(Fit, VarianceDefensivePaths) {
@@ -720,7 +725,7 @@ TEST(Fit, VarianceDefensivePaths) {
         EXPECT_FLOAT_EQ(1e-2f, var[0]);
     }
 
-    /* 6. Perturbed quadric fails _trical_quadric_to_calibration at axis-ratio boundary */
+    /* 6. A quadric just inside the axis-ratio limit */
     {
         TRICAL_instance_t cal;
         const trical_wide_t ata_edge[9] = {
@@ -737,7 +742,7 @@ TEST(Fit, VarianceDefensivePaths) {
         EXPECT_TRUE(std::isfinite(var[0]));
     }
 
-    /* 7. !_wide_isfloat(slope) during numerical Jacobian */
+    /* 7. Derivatives of the bias that are too large for the variance */
     {
         TRICAL_instance_t cal;
         TRICAL_init(&cal);
@@ -760,11 +765,11 @@ TEST(Fit, VarianceDefensivePaths) {
         EXPECT_FLOAT_EQ(FLT_MAX, var[0]);
     }
 
-    /* 9. result == NaN (result >= 0 false) leaves nominal fallback variance in place:
-          exact dyadic cancellation of C[3,3] = -341/512 + 85/512 + 1/2 = 0
-          leaves a subnormal positive pivot 4 * lambda * tiny, making y[3] = +Inf
-          and producing 0 * (+Inf) = NaN in trical_cholesky_solve for components
-          8 and 10 while orthogonal component 3 stays finite and below 1e-2f. */
+    /* 9. A direction that the measurements do not determine: exact dyadic
+          cancellation of C[3,3] = -341/512 + 85/512 + 1/2 = 0 leaves a
+          subnormal positive pivot 4 * lambda * tiny, so that the variances of
+          components 8 and 10 overflow and are clamped, while that of the
+          orthogonal component 3 stays below 1e-2f. */
     {
         TRICAL_instance_t cal;
         const trical_wide_t tiny = kWideIsFloat
@@ -787,7 +792,20 @@ TEST(Fit, VarianceDefensivePaths) {
         cal.priv.shift = 0.5f;
         _trical_variance(&cal, var);
         EXPECT_LT(var[3], 1e-2f);
-        EXPECT_FLOAT_EQ(1e-2f, var[8]);
-        EXPECT_FLOAT_EQ(1e-2f, var[10]);
+        EXPECT_FLOAT_EQ(FLT_MAX, var[8]);
+        EXPECT_FLOAT_EQ(FLT_MAX, var[10]);
+    }
+
+    /* 10. value == NaN (value >= 0 false) leaves the nominal variance in place */
+    {
+        TRICAL_instance_t cal;
+        TRICAL_init(&cal);
+        ASSERT_EQ(0, _trical_start(&cal, nullptr));
+        accumulate_unit_sphere(cal, 20);
+        cal.state[4] = cal.priv.published[4] = kNaNF;
+        _trical_variance(&cal, var);
+        EXPECT_FLOAT_EQ(1e-2f, var[3]);
+        EXPECT_LT(var[0], 1e-2f);
+        EXPECT_LT(var[8], 1e-2f);
     }
 }

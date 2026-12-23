@@ -60,10 +60,12 @@ TEST(LinAlg, CholeskyLLT) {
     };
 
     ASSERT_EQ(0, trical_cholesky(m, 4));
+    /* the diagonal is stored as its reciprocal */
     for (int i = 0; i < 4; i++) {
-        for (int j = 0; j <= i; j++) {
+        for (int j = 0; j < i; j++) {
             EXPECT_NEAR(expected[i * 4 + j], m[i * 4 + j], 2e-5);
         }
+        EXPECT_NEAR(expected[i * 4 + i], 1.0 / m[i * 4 + i], 2e-5);
     }
 }
 
@@ -77,12 +79,12 @@ TEST(LinAlg, CholeskyReadsLowerTriangleOnly) {
     };
 
     ASSERT_EQ(0, trical_cholesky(m, 3));
-    EXPECT_NEAR(2.0, m[0], kEps);
+    EXPECT_NEAR(0.5, m[0], kEps);
     EXPECT_NEAR(1.0, m[3], kEps);
-    EXPECT_NEAR(2.0, m[4], kEps);
+    EXPECT_NEAR(0.5, m[4], kEps);
     EXPECT_NEAR(1.0, m[6], kEps);
     EXPECT_NEAR(1.0, m[7], kEps);
-    EXPECT_NEAR(2.0, m[8], kEps);
+    EXPECT_NEAR(0.5, m[8], kEps);
 }
 
 /* Matrices that are not positive definite are reported, not factorised */
@@ -127,7 +129,19 @@ TEST(LinAlg, CholeskySolve) {
     }
 
     ASSERT_EQ(0, trical_cholesky(l, 10));
+
+    /* |L^-1 b|^2 = b' a^-1 b */
+    trical_wide_t y[10];
+    double norm2 = 0.0, product = 0.0;
+
+    std::copy(b, b + 10, y);
+    trical_cholesky_forward(l, 10, y);
     trical_cholesky_solve(l, 10, x);
+    for (int i = 0; i < 10; i++) {
+        norm2 += static_cast<double>(y[i]) * y[i];
+        product += static_cast<double>(b[i]) * x[i];
+    }
+    EXPECT_NEAR(product, norm2, 200 * kEps);
 
     for (int i = 0; i < 10; i++) {
         double s = 0.0;

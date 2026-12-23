@@ -129,8 +129,11 @@ static const unsigned char TRICAL_M_INDEX[10][10] = {
 };
 
 /* integer coefficient of quadric basis term i */
-static const unsigned char TRICAL_XI_COEF[10] = {
-    1u, 1u, 1u, 2u, 2u, 2u, 2u, 2u, 2u, 1u
+static const trical_wide_t TRICAL_XI_COEF[10] = {
+    (trical_wide_t)1.0, (trical_wide_t)1.0, (trical_wide_t)1.0,
+    (trical_wide_t)2.0, (trical_wide_t)2.0, (trical_wide_t)2.0,
+    (trical_wide_t)2.0, (trical_wide_t)2.0, (trical_wide_t)2.0,
+    (trical_wide_t)1.0
 };
 
 /*
@@ -332,6 +335,36 @@ const trical_wide_t b[10]) {
     return s;
 }
 
+/* a . b */
+/* @implements REQ-FIT-002 */
+static trical_wide_t _dot3(const trical_wide_t a[3],
+const trical_wide_t b[3]) {
+    return (a[0] * b[0]) + (a[1] * b[1]) + (a[2] * b[2]);
+}
+
+/* c = a x b */
+/* @implements REQ-FIT-002 */
+static void _cross3(const trical_wide_t a[3], const trical_wide_t b[3],
+trical_wide_t c[3]) {
+    c[0] = (a[1] * b[2]) - (a[2] * b[1]);
+    c[1] = (a[2] * b[0]) - (a[0] * b[2]);
+    c[2] = (a[0] * b[1]) - (a[1] * b[0]);
+}
+
+/* out = a' a, for 3x3 matrices */
+/* @implements REQ-FIT-002 */
+static void _gram33(const trical_wide_t a[9], trical_wide_t out[9]) {
+    unsigned int i;
+    unsigned int j;
+
+    for (i = 0u; i < 3u; i++) {
+        for (j = 0u; j < 3u; j++) {
+            out[(i * 3u) + j] = (a[i] * a[j]) + (a[3u + i] * a[3u + j]) +
+                                (a[6u + i] * a[6u + j]);
+        }
+    }
+}
+
 /* c = a b for 3x3 matrices; c must not alias a or b */
 /* @implements REQ-FIT-002 */
 static void _mul33(const trical_wide_t a[9], const trical_wide_t b[9],
@@ -433,137 +466,74 @@ const float v[3]) {
 
 /*
 _trical_moments_shift
-Converts sums of monomials of x to sums of monomials of (x - delta), by
-expanding each (x - delta)^a (y - delta)^b (z - delta)^c binomially.
+Converts sums of monomials of x to sums of monomials of (x - delta), one axis
+at a time. Since (x - d)^a = (x - d)^(a - 1) x - d (x - d)^(a - 1), subtracting
+d times the sum for x^(a - 1) from that for x^a, for each a from the highest
+down, raises the power of (x - d) in every one of them by one -- as far as that
+goes; so four passes make them all powers of (x - d).
+
+The monomials are in order of their degree n = a + b + c, then of t = b + c,
+then of c, and there are (n + 1) (n + 2) / 2 of degree n. So with one factor of
+x less, a monomial is n (n + 1) / 2 places further up; with one of y less, t
+more than that; and with one of z less, t + 1 more.
 */
 /* @implements REQ-FIT-001, REQ-FIT-004 */
 void _trical_moments_shift(trical_wide_t sums[TRICAL_NUM_MOMENTS],
 const trical_wide_t delta[3]) {
-    /* exponents (a, b, c) of monomial k = x^a y^b z^c */
-    static const unsigned char mono_exp[TRICAL_NUM_MOMENTS][3] = {
-        { 0u, 0u, 0u },
-        { 1u, 0u, 0u },
-        { 0u, 1u, 0u },
-        { 0u, 0u, 1u },
-        { 2u, 0u, 0u },
-        { 1u, 1u, 0u },
-        { 1u, 0u, 1u },
-        { 0u, 2u, 0u },
-        { 0u, 1u, 1u },
-        { 0u, 0u, 2u },
-        { 3u, 0u, 0u },
-        { 2u, 1u, 0u },
-        { 2u, 0u, 1u },
-        { 1u, 2u, 0u },
-        { 1u, 1u, 1u },
-        { 1u, 0u, 2u },
-        { 0u, 3u, 0u },
-        { 0u, 2u, 1u },
-        { 0u, 1u, 2u },
-        { 0u, 0u, 3u },
-        { 4u, 0u, 0u },
-        { 3u, 1u, 0u },
-        { 3u, 0u, 1u },
-        { 2u, 2u, 0u },
-        { 2u, 1u, 1u },
-        { 2u, 0u, 2u },
-        { 1u, 3u, 0u },
-        { 1u, 2u, 1u },
-        { 1u, 1u, 2u },
-        { 1u, 0u, 3u },
-        { 0u, 4u, 0u },
-        { 0u, 3u, 1u },
-        { 0u, 2u, 2u },
-        { 0u, 1u, 3u },
-        { 0u, 0u, 4u },
-    };
-    /* index of monomial x^a y^b z^c for a + b + c <= 4 (255 otherwise) */
-    static const unsigned char mono_index[5][5][5] = {
-        {
-            {   0u,   3u,   9u,  19u,  34u },
-            {   2u,   8u,  18u,  33u, 255u },
-            {   7u,  17u,  32u, 255u, 255u },
-            {  16u,  31u, 255u, 255u, 255u },
-            {  30u, 255u, 255u, 255u, 255u },
-        },
-        {
-            {   1u,   6u,  15u,  29u, 255u },
-            {   5u,  14u,  28u, 255u, 255u },
-            {  13u,  27u, 255u, 255u, 255u },
-            {  26u, 255u, 255u, 255u, 255u },
-            { 255u, 255u, 255u, 255u, 255u },
-        },
-        {
-            {   4u,  12u,  25u, 255u, 255u },
-            {  11u,  24u, 255u, 255u, 255u },
-            {  23u, 255u, 255u, 255u, 255u },
-            { 255u, 255u, 255u, 255u, 255u },
-            { 255u, 255u, 255u, 255u, 255u },
-        },
-        {
-            {  10u,  22u, 255u, 255u, 255u },
-            {  21u, 255u, 255u, 255u, 255u },
-            { 255u, 255u, 255u, 255u, 255u },
-            { 255u, 255u, 255u, 255u, 255u },
-            { 255u, 255u, 255u, 255u, 255u },
-        },
-        {
-            {  20u, 255u, 255u, 255u, 255u },
-            { 255u, 255u, 255u, 255u, 255u },
-            { 255u, 255u, 255u, 255u, 255u },
-            { 255u, 255u, 255u, 255u, 255u },
-            { 255u, 255u, 255u, 255u, 255u },
-        },
-    };
-    static const unsigned char binomial[5][5] = {
-        { 1u, 0u, 0u, 0u, 0u },
-        { 1u, 1u, 0u, 0u, 0u },
-        { 1u, 2u, 1u, 0u, 0u },
-        { 1u, 3u, 3u, 1u, 0u },
-        { 1u, 4u, 6u, 4u, 1u }
-    };
-    trical_wide_t power[3][5];
-    trical_wide_t out[TRICAL_NUM_MOMENTS];
-    unsigned int i;
-    unsigned int k;
+    unsigned int axis;
+    unsigned int pass;
 
     assert((sums != NULL) && (delta != NULL));
 
-    /* power[i][k] = (-delta[i])^k */
-    for (i = 0u; i < 3u; i++) {
-        power[i][0] = (trical_wide_t)1.0;
-        for (k = 1u; k < 5u; k++) {
-            power[i][k] = -power[i][k - 1u] * delta[i];
-        }
-    }
+    for (axis = 0u; axis < 3u; axis++) {
+        for (pass = 1u; pass <= 4u; pass++) {
+            unsigned int place = (unsigned int)TRICAL_NUM_MOMENTS;
+            unsigned int n;
 
-    for (k = 0u; k < (unsigned int)TRICAL_NUM_MOMENTS; k++) {
-        const unsigned int a = mono_exp[k][0];
-        const unsigned int b = mono_exp[k][1];
-        const unsigned int c = mono_exp[k][2];
-        trical_wide_t acc = (trical_wide_t)0.0;
-        unsigned int p;
-        unsigned int q;
-        unsigned int r;
+            for (n = 4u; n >= pass; n--) {
+                unsigned int t = n + 1u;
 
-        for (p = 0u; p <= a; p++) {
-            for (q = 0u; q <= b; q++) {
-                for (r = 0u; r <= c; r++) {
-                    const unsigned int count =
-                        (unsigned int)binomial[a][p] *
-                        (unsigned int)binomial[b][q] *
-                        (unsigned int)binomial[c][r];
+                while (t > 0u) {
+                    unsigned int c = t;
 
-                    acc += (trical_wide_t)count * power[0][a - p] *
-                           power[1][b - q] * power[2][c - r] *
-                           sums[mono_index[p][q][r]];
+                    t--;
+                    while (c > 0u) {
+                        unsigned int exponents[3];
+
+                        c--;
+                        place--;
+                        exponents[0] = n - t;
+                        exponents[1] = t - c;
+                        exponents[2] = c;
+                        if (exponents[axis] >= pass) {
+                            const unsigned int back = ((n * (n + 1u)) / 2u) +
+                                ((axis == 0u) ? 0u : (t + axis - 1u));
+
+                            sums[place] -= delta[axis] * sums[place - back];
+                        }
+                    }
                 }
             }
         }
-        out[k] = acc;
     }
+}
 
-    (void)memcpy(sums, out, sizeof(out));
+/* The quadric basis xi at the point `x`. */
+/* @implements REQ-FIT-005 */
+static void _basis(const trical_wide_t x[3], trical_wide_t xi[10]) {
+    const trical_wide_t x2 = x[0] + x[0];
+    const trical_wide_t y2 = x[1] + x[1];
+
+    xi[0] = x[0] * x[0];
+    xi[1] = x[1] * x[1];
+    xi[2] = x[2] * x[2];
+    xi[3] = y2 * x[2];
+    xi[4] = x2 * x[2];
+    xi[5] = x2 * x[1];
+    xi[6] = x2;
+    xi[7] = y2;
+    xi[8] = x[2] + x[2];
+    xi[9] = (trical_wide_t)1.0;
 }
 
 /*
@@ -582,7 +552,7 @@ trical_wide_t xi[10]) {
     scale = (trical_wide_t)1.0 / sums[0];
 
     for (i = 0u; i < 10u; i++) {
-        xi[i] = (trical_wide_t)TRICAL_XI_COEF[i] *
+        xi[i] = TRICAL_XI_COEF[i] *
                 sums[TRICAL_M_INDEX[i][9]] * scale;
     }
 }
@@ -605,7 +575,7 @@ const trical_wide_t theta[10], trical_wide_t y[10]) {
     scale = (trical_wide_t)1.0 / sums[0];
 
     for (j = 0u; j < 10u; j++) {
-        scaled[j] = (trical_wide_t)TRICAL_XI_COEF[j] * theta[j];
+        scaled[j] = TRICAL_XI_COEF[j] * theta[j];
     }
     for (i = 0u; i < 10u; i++) {
         const unsigned char *index = TRICAL_M_INDEX[i];
@@ -614,73 +584,103 @@ const trical_wide_t theta[10], trical_wide_t y[10]) {
         for (j = 0u; j < 10u; j++) {
             s += sums[index[j]] * scaled[j];
         }
-        y[i] = (trical_wide_t)TRICAL_XI_COEF[i] * s * scale;
+        y[i] = TRICAL_XI_COEF[i] * s * scale;
     }
 }
 
 /*
-The Taubin normalisation matrix N_T = E[J J^T], where J is the Jacobian of
-xi with respect to x. The rows of J are
-    xx: (2x, 0, 0)    yy: (0, 2y, 0)    zz: (0, 0, 2z)
-    2yz: (0, 2z, 2y)  2xz: (2z, 0, 2x)  2xy: (2y, 2x, 0)
-    2x: (2, 0, 0)     2y: (0, 2, 0)     2z: (0, 0, 2)     1: (0, 0, 0)
-so the entries of J J^T are (multiples of) first and second moments of x,
-i.e. of elements of the mean of xi. Each row here is one term of the upper
-triangle: { row, column, element of the mean of xi, coefficient }.
+theta' M theta, where M = E[xi xi'] is the mean moment matrix of the quadric
+basis. M is symmetric, so that is the sum over its upper triangle, one row
+to a line, with the elements off the diagonal counted twice. It is written
+out in full because it is evaluated three times in each refit, and a loop over
+TRICAL_M_INDEX takes three to four times as long.
 */
-static const unsigned char TRICAL_N_TERMS[30][4] = {
-    { 0u, 0u, 0u, 4u }, { 0u, 4u, 4u, 2u }, { 0u, 5u, 5u, 2u }, { 0u, 6u, 6u, 2u },
-    { 1u, 1u, 1u, 4u }, { 1u, 3u, 3u, 2u }, { 1u, 5u, 5u, 2u }, { 1u, 7u, 7u, 2u },
-    { 2u, 2u, 2u, 4u }, { 2u, 3u, 3u, 2u }, { 2u, 4u, 4u, 2u }, { 2u, 8u, 8u, 2u },
-    { 3u, 3u, 1u, 4u }, { 3u, 3u, 2u, 4u }, { 3u, 4u, 5u, 2u }, { 3u, 5u, 4u, 2u },
-    { 3u, 7u, 8u, 2u }, { 3u, 8u, 7u, 2u },
-    { 4u, 4u, 0u, 4u }, { 4u, 4u, 2u, 4u }, { 4u, 5u, 3u, 2u }, { 4u, 6u, 8u, 2u },
-    { 4u, 8u, 6u, 2u },
-    { 5u, 5u, 0u, 4u }, { 5u, 5u, 1u, 4u }, { 5u, 6u, 7u, 2u }, { 5u, 7u, 6u, 2u },
-    { 6u, 6u, 9u, 4u }, { 7u, 7u, 9u, 4u }, { 8u, 8u, 9u, 4u }
+/* @implements REQ-FIT-005 */
+static trical_wide_t _moment_form(const trical_wide_t m[TRICAL_NUM_MOMENTS],
+const trical_wide_t theta[10]) {
+    const trical_wide_t two = (trical_wide_t)2.0;
+    /* the coefficients of F(x): theta times those of the basis */
+    const trical_wide_t xx = theta[0];
+    const trical_wide_t yy = theta[1];
+    const trical_wide_t zz = theta[2];
+    const trical_wide_t yz = two * theta[3];
+    const trical_wide_t xz = two * theta[4];
+    const trical_wide_t xy = two * theta[5];
+    const trical_wide_t x = two * theta[6];
+    const trical_wide_t y = two * theta[7];
+    const trical_wide_t z = two * theta[8];
+    const trical_wide_t w = theta[9];
+    trical_wide_t s;
+
+    s = xx * ((m[20] * xx) + (two * ((m[23] * yy) + (m[25] * zz) +
+        (m[24] * yz) + (m[22] * xz) + (m[21] * xy) + (m[10] * x) +
+        (m[11] * y) + (m[12] * z) + (m[4] * w))));
+    s += yy * ((m[30] * yy) + (two * ((m[32] * zz) + (m[31] * yz) +
+         (m[27] * xz) + (m[26] * xy) + (m[13] * x) + (m[16] * y) +
+         (m[17] * z) + (m[7] * w))));
+    s += zz * ((m[34] * zz) + (two * ((m[33] * yz) + (m[29] * xz) +
+         (m[28] * xy) + (m[15] * x) + (m[18] * y) + (m[19] * z) +
+         (m[9] * w))));
+    s += yz * ((m[32] * yz) + (two * ((m[28] * xz) + (m[27] * xy) +
+         (m[14] * x) + (m[17] * y) + (m[18] * z) + (m[8] * w))));
+    s += xz * ((m[25] * xz) + (two * ((m[24] * xy) + (m[12] * x) +
+         (m[14] * y) + (m[15] * z) + (m[6] * w))));
+    s += xy * ((m[23] * xy) + (two * ((m[11] * x) + (m[13] * y) +
+         (m[14] * z) + (m[5] * w))));
+    s += x * ((m[4] * x) + (two * ((m[5] * y) + (m[6] * z) + (m[1] * w))));
+    s += y * ((m[7] * y) + (two * ((m[8] * z) + (m[2] * w))));
+    s += z * ((m[9] * z) + (two * (m[3] * w)));
+    s += w * (m[0] * w);
+
+    return s / m[0];
+}
+
+/*
+Element (i, j) of the symmetric 4x4 matrix [G, q; q', q0] of a quadric is
+element TRICAL_Q_INDEX[i][j] of theta. The basis xi is laid out in the same
+way, so this is also where the first and second moments of x are in its
+mean (those off the diagonal being twice the moment).
+*/
+static const unsigned char TRICAL_Q_INDEX[4][4] = {
+    { 0u, 5u, 4u, 6u },
+    { 5u, 1u, 3u, 7u },
+    { 4u, 3u, 2u, 8u },
+    { 6u, 7u, 8u, 9u }
 };
 
 /*
-_trical_normalisation_product
-y = N theta, where N is the Taubin normalisation matrix N_T for the
-measurements whose mean quadric basis is `xi` -- plus, if `hyper` is
-non-zero, the second-order ("hyper") correction xi e^T + e xi^T, with
-e = (1, 1, 1, 0, ..., 0).
+_trical_misfit
+Evaluates how well the quadric `theta` fits the measurements whose sums are
+`sums` and whose mean quadric basis is `xi` (see _trical_misfit_t).
 */
-/* @implements REQ-FIT-001, REQ-FIT-006 */
-void _trical_normalisation_product(const trical_wide_t xi[10],
-const trical_wide_t theta[10], int hyper, trical_wide_t y[10]) {
+/* @implements REQ-FIT-001, REQ-FIT-005, REQ-FIT-006 */
+void _trical_misfit(const trical_wide_t sums[TRICAL_NUM_MOMENTS],
+const trical_wide_t xi[10], const trical_wide_t theta[10],
+_trical_misfit_t *misfit) {
+    trical_wide_t gradient2 = (trical_wide_t)0.0;
     unsigned int i;
-    unsigned int k;
 
-    assert((xi != NULL) && (theta != NULL) && (y != NULL));
+    assert((sums != NULL) && (xi != NULL) && (theta != NULL) &&
+           (misfit != NULL));
 
-    for (i = 0u; i < 10u; i++) {
-        y[i] = (trical_wide_t)0.0;
+    misfit->fit = _moment_form(sums, theta);
+
+    /* dF/dx = 2 (G x + q), one component at a time */
+    for (i = 0u; i < 3u; i++) {
+        const unsigned char *index = TRICAL_Q_INDEX[i];
+        const trical_wide_t x = theta[index[0]];
+        const trical_wide_t y = theta[index[1]];
+        const trical_wide_t z = theta[index[2]];
+        const trical_wide_t w = theta[index[3]];
+
+        gradient2 += (x * ((xi[0] * x) + (xi[5] * y) + (xi[4] * z) +
+                           (xi[6] * w))) +
+                     (y * ((xi[1] * y) + (xi[3] * z) + (xi[7] * w))) +
+                     (z * ((xi[2] * z) + (xi[8] * w))) + (w * w);
     }
-    for (k = 0u; k < 30u; k++) {
-        const unsigned int row = TRICAL_N_TERMS[k][0];
-        const unsigned int column = TRICAL_N_TERMS[k][1];
-        const trical_wide_t value = (trical_wide_t)TRICAL_N_TERMS[k][3] *
-                                    xi[TRICAL_N_TERMS[k][2]];
-
-        y[row] += value * theta[column];
-        if (row != column) {
-            y[column] += value * theta[row];
-        }
-    }
-
-    if (hyper != 0) {
-        const trical_wide_t e_theta = theta[0] + theta[1] + theta[2];
-        const trical_wide_t xi_theta = _dot10(xi, theta);
-
-        for (i = 0u; i < 10u; i++) {
-            y[i] += xi[i] * e_theta;
-        }
-        for (i = 0u; i < 3u; i++) {
-            y[i] += xi_theta;
-        }
-    }
+    misfit->gradient2 = (trical_wide_t)4.0 * gradient2;
+    misfit->hyper = (trical_wide_t)2.0 * (theta[0] + theta[1] + theta[2]) *
+                    _dot10(xi, theta);
 }
 
 /* Scales `quadric` to unit Euclidean norm. */
@@ -715,8 +715,7 @@ const trical_wide_t centre[3], trical_wide_t quadric[10]) {
     for (i = 0u; i < 3u; i++) {
         const unsigned int row = i * 3u;
 
-        gc[i] = (ata[row] * centre[0]) + (ata[row + 1u] * centre[1]) +
-                (ata[row + 2u] * centre[2]);
+        gc[i] = _dot3(&ata[row], centre);
     }
 
     quadric[0] = ata[0];
@@ -728,125 +727,146 @@ const trical_wide_t centre[3], trical_wide_t quadric[10]) {
     quadric[6] = -gc[0];
     quadric[7] = -gc[1];
     quadric[8] = -gc[2];
-    quadric[9] = (centre[0] * gc[0]) + (centre[1] * gc[1]) +
-                 (centre[2] * gc[2]) - (trical_wide_t)1.0;
+    quadric[9] = _dot3(centre, gc) - (trical_wide_t)1.0;
 
     _quadric_normalise(quadric);
 }
 
 /*
-_trical_quadric_to_calibration
-Finds the centre c and symmetric positive definite A such that the zero set
-of `quadric` is |A (x - c)| = 1:
-    c = -G^-1 q,  A = (G / rho)^(1/2)  with rho = q' G^-1 q - q0
+The centre c of the ellipsoid `theta`, and the factor `gamma` that puts it in
+the form gamma F(x) = |A (x - c)|^2 - 1:
+    c = -G^-1 q,  gamma = 1 / (q' G^-1 q - q0)
+Returns 0 on success, or -1 if `theta` is not an ellipsoid.
+
+G is inverted by way of its cofactors, which takes a single division. (The
+condition number of any G that ends up being accepted is at most
+TRICAL_AXIS_RATIO_MAX squared.) It is positive definite if its leading
+principal minors are positive. The conditions are written so that a NaN fails
+them.
+*/
+/* @implements REQ-FIT-009 */
+static int _ellipsoid(const trical_wide_t theta[10], trical_wide_t centre[3],
+trical_wide_t *gamma) {
+    const trical_wide_t zero = (trical_wide_t)0.0;
+    /* a quadric is only defined up to scale; make the trace of G one */
+    const trical_wide_t scale =
+        (trical_wide_t)1.0 / (theta[0] + theta[1] + theta[2]);
+    const trical_wide_t xx = scale * theta[0];
+    const trical_wide_t yy = scale * theta[1];
+    const trical_wide_t zz = scale * theta[2];
+    const trical_wide_t yz = scale * theta[3];
+    const trical_wide_t xz = scale * theta[4];
+    const trical_wide_t xy = scale * theta[5];
+    const trical_wide_t q[3] = {
+        scale * theta[6], scale * theta[7], scale * theta[8]
+    };
+    /* the cofactors of G and its determinant */
+    const trical_wide_t c00 = (yy * zz) - (yz * yz);
+    const trical_wide_t c01 = (yz * xz) - (xy * zz);
+    const trical_wide_t c02 = (xy * yz) - (yy * xz);
+    const trical_wide_t c11 = (xx * zz) - (xz * xz);
+    const trical_wide_t c12 = (xy * xz) - (xx * yz);
+    const trical_wide_t c22 = (xx * yy) - (xy * xy);
+    const trical_wide_t det = (xx * c00) + (xy * c01) + (xz * c02);
+    int rc = -1;
+
+    if ((xx > zero) && (c22 > zero) && (det > zero)) {
+        const trical_wide_t inverse = -(trical_wide_t)1.0 / det;
+        trical_wide_t rho;
+
+        centre[0] = ((c00 * q[0]) + (c01 * q[1]) + (c02 * q[2])) * inverse;
+        centre[1] = ((c01 * q[0]) + (c11 * q[1]) + (c12 * q[2])) * inverse;
+        centre[2] = ((c02 * q[0]) + (c12 * q[1]) + (c22 * q[2])) * inverse;
+
+        /* if this is finite then so is the centre */
+        rho = -(_dot3(q, centre) + (scale * theta[9]));
+        if ((rho > zero) && (_wide_isfinite(rho) != 0)) {
+            *gamma = scale / rho;
+            rc = 0;
+        }
+    }
+
+    return rc;
+}
+
+/*
+The calibration that `quadric` amounts to: the centre c and the symmetric
+positive definite A such that its zero set is |A (x - c)| = 1. As
+A^2 = gamma G (see _ellipsoid), A = V diag(d) V', where the columns of V are
+the eigenvectors of G; `d` are the principal scale factors.
 
 Returns 0 on success, or -1 if `quadric` is not an ellipsoid of acceptable
-shape and size. `a_inverse` may be NULL.
+shape and size.
 */
-/* @implements REQ-FIT-007, REQ-FIT-009 */
-int _trical_quadric_to_calibration(const trical_wide_t quadric[10],
-trical_wide_t centre[3], trical_wide_t a[9], trical_wide_t a_inverse[9]) {
+/* @implements REQ-FIT-009 */
+static int _principal_axes(const trical_wide_t quadric[10],
+trical_wide_t centre[3], trical_wide_t *gamma, trical_wide_t d[3],
+trical_wide_t v[9]) {
+    const trical_wide_t one = (trical_wide_t)1.0;
     const trical_wide_t ratio_max = (trical_wide_t)TRICAL_AXIS_RATIO_MAX;
-    const trical_wide_t ratio2 = ratio_max * ratio_max;
+    const trical_wide_t size_min = (trical_wide_t)TRICAL_SIZE_MIN;
+    const trical_wide_t size_max = (trical_wide_t)TRICAL_SIZE_MAX;
     trical_wide_t g[9];
-    trical_wide_t q[3];
-    trical_wide_t q0;
     trical_wide_t w[3];
-    trical_wide_t v[9];
-    trical_wide_t d[3];
-    trical_wide_t vtq[3];
-    trical_wide_t rho;
-    trical_wide_t wmin;
-    trical_wide_t wmax;
-    trical_wide_t sign = (trical_wide_t)1.0;
     unsigned int i;
     int rc = -1;
 
+    if (_ellipsoid(quadric, centre, gamma) == 0) {
+        /* the upper triangle is all that is needed */
+        g[0] = *gamma * quadric[0];
+        g[1] = *gamma * quadric[5];
+        g[2] = *gamma * quadric[4];
+        g[4] = *gamma * quadric[1];
+        g[5] = *gamma * quadric[3];
+        g[8] = *gamma * quadric[2];
+        trical_eigen_sym3(g, w, v);
+
+        /*
+        The principal scale factors are the reciprocals of the semi-axes. The
+        normalised coordinates are scaled so that these are about 1 for the
+        initial estimate; a fit that is wildly different (e.g. a nearly flat
+        "ellipsoid" through a small patch of measurements, or a tiny one
+        around a few of them) is not credible. Nor is one of extreme shape.
+        */
+        rc = 0;
+        for (i = 0u; i < 3u; i++) {
+            const trical_wide_t least = w[(i + 1u) % 3u] * ratio_max * ratio_max;
+
+            if ((!((w[i] * size_max * size_max) > one)) ||
+                    (!((w[i] * size_min * size_min) < one)) ||
+                    (!(w[i] <= least)) ||
+                    (!(w[(i + 2u) % 3u] <= least))) {
+                rc = -1;
+                break;
+            }
+            d[i] = trical_sqrt(w[i]);
+        }
+    }
+
+    return rc;
+}
+
+/*
+_trical_quadric_to_calibration
+Finds the centre c and symmetric positive definite A such that the zero set
+of `quadric` is |A (x - c)| = 1.
+
+Returns 0 on success, or -1 if `quadric` is not an ellipsoid of acceptable
+shape and size.
+*/
+/* @implements REQ-FIT-007, REQ-FIT-009 */
+int _trical_quadric_to_calibration(const trical_wide_t quadric[10],
+trical_wide_t centre[3], trical_wide_t a[9]) {
+    trical_wide_t gamma;
+    trical_wide_t d[3];
+    trical_wide_t v[9];
+    int rc;
+
     assert((quadric != NULL) && (centre != NULL) && (a != NULL));
 
-    /* a quadric is only defined up to scale; make the trace of G positive */
-    if ((quadric[0] + quadric[1] + quadric[2]) < (trical_wide_t)0.0) {
-        sign = -(trical_wide_t)1.0;
-    }
-    g[0] = sign * quadric[0];
-    g[4] = sign * quadric[1];
-    g[8] = sign * quadric[2];
-    g[5] = sign * quadric[3];
-    g[7] = g[5];
-    g[2] = sign * quadric[4];
-    g[6] = g[2];
-    g[1] = sign * quadric[5];
-    g[3] = g[1];
-    q[0] = sign * quadric[6];
-    q[1] = sign * quadric[7];
-    q[2] = sign * quadric[8];
-    q0 = sign * quadric[9];
-
-    trical_eigen_sym3(g, w, v);
-
-    wmin = (w[0] < w[1]) ? ((w[0] < w[2]) ? w[0] : w[2]) :
-                           ((w[1] < w[2]) ? w[1] : w[2]);
-    wmax = (w[0] > w[1]) ? ((w[0] > w[2]) ? w[0] : w[2]) :
-                           ((w[1] > w[2]) ? w[1] : w[2]);
-
-    /* an ellipsoid needs G positive definite; reject extreme shapes too */
-    if ((wmin > (trical_wide_t)0.0) && (wmax <= (ratio2 * wmin))) {
-        /* c = -G^-1 q and rho = q' G^-1 q - q0, via the eigenvectors of G */
-        rho = -q0;
-        for (i = 0u; i < 3u; i++) {
-            vtq[i] = (v[i] * q[0]) + (v[3u + i] * q[1]) + (v[6u + i] * q[2]);
-            rho += (vtq[i] * vtq[i]) / w[i];
-        }
-        if ((rho > (trical_wide_t)0.0) && (_wide_isfinite(rho) != 0)) {
-            int ok = 1;
-
-            for (i = 0u; i < 3u; i++) {
-                const unsigned int row = i * 3u;
-
-                centre[i] = -(((v[row] * vtq[0]) / w[0]) +
-                              ((v[row + 1u] * vtq[1]) / w[1]) +
-                              ((v[row + 2u] * vtq[2]) / w[2]));
-                if (_wide_isfinite(centre[i]) == 0) {
-                    ok = 0;
-                    break;
-                }
-            }
-
-            if (ok != 0) {
-                /*
-                The principal scale factors, which are the reciprocals of the
-                semi-axes. The normalised coordinates are scaled so that these
-                are about 1 for the initial estimate; a fit that is wildly
-                different (e.g. a nearly flat "ellipsoid" through a small patch
-                of measurements, or a tiny one around a few of them) is not
-                credible.
-                */
-                for (i = 0u; i < 3u; i++) {
-                    d[i] = trical_sqrt(w[i] / rho);
-                    if ((_wide_isfinite(d[i]) == 0) ||
-                            !((d[i] * (trical_wide_t)TRICAL_SIZE_MAX) >
-                              (trical_wide_t)1.0) ||
-                            !((d[i] * (trical_wide_t)TRICAL_SIZE_MIN) <
-                              (trical_wide_t)1.0)) {
-                        ok = 0;
-                        break;
-                    }
-                }
-            }
-
-            if (ok != 0) {
-                _similarity3(v, d, a);
-
-                if (a_inverse != NULL) {
-                    for (i = 0u; i < 3u; i++) {
-                        d[i] = (trical_wide_t)1.0 / d[i];
-                    }
-                    _similarity3(v, d, a_inverse);
-                }
-
-                rc = 0;
-            }
-        }
+    rc = _principal_axes(quadric, centre, &gamma, d, v);
+    if (rc == 0) {
+        _similarity3(v, d, a);
     }
 
     return rc;
@@ -901,7 +921,7 @@ independent directions.
 */
 /* @implements REQ-FIT-007, REQ-FIT-010 */
 int _trical_polar_rotation(const trical_wide_t k[9], trical_wide_t q[9]) {
-    trical_wide_t ktk[9];
+    trical_wide_t kv[9];
     trical_wide_t w[3];
     trical_wide_t v[9];
     trical_wide_t u1[3];
@@ -921,15 +941,9 @@ int _trical_polar_rotation(const trical_wide_t k[9], trical_wide_t q[9]) {
 
     assert((k != NULL) && (q != NULL));
 
-    for (i = 0u; i < 3u; i++) {
-        for (j = 0u; j < 3u; j++) {
-            ktk[(i * 3u) + j] = (k[i] * k[j]) +
-                                (k[3u + i] * k[3u + j]) +
-                                (k[6u + i] * k[6u + j]);
-        }
-    }
-
-    trical_eigen_sym3(ktk, w, v);
+    _gram33(k, kv);
+    trical_eigen_sym3(kv, w, v);
+    _mul33(k, v, kv);
 
     /* the two largest squared singular values */
     for (i = 1u; i < 3u; i++) {
@@ -947,41 +961,30 @@ int _trical_polar_rotation(const trical_wide_t k[9], trical_wide_t q[9]) {
 
         v1[i] = v[row + first];
         v2[i] = v[row + second];
-    }
-    for (i = 0u; i < 3u; i++) {
-        const unsigned int row = i * 3u;
-
-        u1[i] = (k[row] * v1[0]) + (k[row + 1u] * v1[1]) +
-                (k[row + 2u] * v1[2]);
-        u2[i] = (k[row] * v2[0]) + (k[row + 1u] * v2[1]) +
-                (k[row + 2u] * v2[2]);
+        u1[i] = kv[row + first];
+        u2[i] = kv[row + second];
     }
 
-    norm1 = trical_sqrt((u1[0] * u1[0]) + (u1[1] * u1[1]) + (u1[2] * u1[2]));
+    norm1 = trical_sqrt(_dot3(u1, u1));
     if ((norm1 > (trical_wide_t)0.0) && (_wide_isfinite(norm1) != 0)) {
         for (i = 0u; i < 3u; i++) {
             u1[i] /= norm1;
         }
 
         /* k v2 is orthogonal to k v1 already, but for rounding */
-        dot = (u1[0] * u2[0]) + (u1[1] * u2[1]) + (u1[2] * u2[2]);
+        dot = _dot3(u1, u2);
         for (i = 0u; i < 3u; i++) {
             u2[i] -= dot * u1[i];
         }
-        norm2 = trical_sqrt((u2[0] * u2[0]) + (u2[1] * u2[1]) +
-                            (u2[2] * u2[2]));
+        norm2 = trical_sqrt(_dot3(u2, u2));
         if ((norm2 > (norm1 * TRICAL_WIDE_EPSILON * (trical_wide_t)64.0)) &&
                 (_wide_isfinite(norm2) != 0)) {
             for (i = 0u; i < 3u; i++) {
                 u2[i] /= norm2;
             }
 
-            u3[0] = (u1[1] * u2[2]) - (u1[2] * u2[1]);
-            u3[1] = (u1[2] * u2[0]) - (u1[0] * u2[2]);
-            u3[2] = (u1[0] * u2[1]) - (u1[1] * u2[0]);
-            v3[0] = (v1[1] * v2[2]) - (v1[2] * v2[1]);
-            v3[1] = (v1[2] * v2[0]) - (v1[0] * v2[2]);
-            v3[2] = (v1[0] * v2[1]) - (v1[1] * v2[0]);
+            _cross3(u1, u2, u3);
+            _cross3(v1, v2, v3);
 
             for (i = 0u; i < 3u; i++) {
                 const unsigned int row = i * 3u;
@@ -1153,15 +1156,7 @@ int _trical_start(TRICAL_instance_t *instance, const float bias[3]) {
             (instance->field_norm >= TRICAL_NORM_MIN) &&
             (instance->field_norm <= TRICAL_NORM_MAX)) {
         /* (I + D)' (I + D) defines the ellipsoid; it must be a sane one */
-        for (i = 0u; i < 3u; i++) {
-            const unsigned int row = i * 3u;
-
-            for (j = 0u; j < 3u; j++) {
-                ata[row + j] = (a[i] * a[j]) +
-                               (a[3u + i] * a[3u + j]) +
-                               (a[6u + i] * a[6u + j]);
-            }
-        }
+        _gram33(a, ata);
         trical_eigen_sym3(ata, w, v);
 
         wmin = (w[0] < w[1]) ? ((w[0] < w[2]) ? w[0] : w[2]) :
@@ -1255,50 +1250,6 @@ int _trical_start(TRICAL_instance_t *instance, const float bias[3]) {
 }
 
 /*
-Centre c = -G^-1 q, squared size rho = q' G^-1 q - q0 and trace of G of the
-ellipsoid `theta`, with the sign of theta taken such that the trace is
-positive. Returns 0 on success, or -1 if `theta` is not an ellipsoid.
-*/
-/* @implements REQ-FIT-009 */
-static int _ellipsoid(const trical_wide_t theta[10], trical_wide_t centre[3],
-trical_wide_t *rho, trical_wide_t *trace) {
-    trical_wide_t g[9];
-    trical_wide_t q[3];
-    trical_wide_t sign = (trical_wide_t)1.0;
-    unsigned int i;
-    int rc = -1;
-
-    *trace = theta[0] + theta[1] + theta[2];
-    if (*trace < (trical_wide_t)0.0) {
-        sign = -(trical_wide_t)1.0;
-        *trace = -*trace;
-    }
-
-    /* lower triangle of G */
-    g[0] = sign * theta[0];
-    g[3] = sign * theta[5];
-    g[4] = sign * theta[1];
-    g[6] = sign * theta[4];
-    g[7] = sign * theta[3];
-    g[8] = sign * theta[2];
-    if (trical_cholesky(g, 3u) == 0) {
-        for (i = 0u; i < 3u; i++) {
-            q[i] = sign * theta[6u + i];
-            centre[i] = -q[i];
-        }
-        trical_cholesky_solve(g, 3u, centre);
-
-        *rho = -((q[0] * centre[0]) + (q[1] * centre[1]) + (q[2] * centre[2])) -
-               (sign * theta[9]);
-        if ((*rho > (trical_wide_t)0.0) && (_wide_isfinite(*rho) != 0)) {
-            rc = 0;
-        }
-    }
-
-    return rc;
-}
-
-/*
 The prior, which holds the fit to the initial estimate where the
 measurements do not determine it. It is a quadratic penalty theta' Q theta,
 with Q the sum of three positive semi-definite terms:
@@ -1312,7 +1263,9 @@ with Q the sum of three positive semi-definite terms:
   solution, which agrees with it to second order in the distance of c from
   the centre of the solution;
 - bias (rank 3): |G c0 + q|^2 = |G (c0 - c)|^2, where c0 is the centre of
-  the prior quadric and c that of the solution.
+  the prior quadric and c that of the solution. That is (c0, 1) times each
+  row of [G, q], squared -- just as theta' N_T theta is 4 times the mean of
+  (x, 1) times each row, squared.
 
 With G = t (I + 2 dA) for small differences dA in the scale factors, these
 are 4 t^2 |dA|^2 (Frobenius) and t^2 |c - c0|^2; and the squared distance of
@@ -1335,11 +1288,15 @@ gives the fit of an ellipsoid of the initial shape and size wherever the
 measurements put it -- which is always an acceptable ellipsoid.
 */
 typedef struct {
-    /* shape: the unit vector, in the Frobenius metric, of the prior G */
-    trical_wide_t shape[6];
-    /* size and (weighted) bias terms, as row vectors */
+    /*
+    shape: the unit vector, in the Frobenius metric, of the prior G, times
+    that metric (and zero for the elements of theta that are not in G)
+    */
+    trical_wide_t shape[10];
+    /* size term, as a row vector */
     trical_wide_t size[10];
-    trical_wide_t bias[3][10];
+    /* bias term: (c0, 1), weighted; applies to each row of [G, q] */
+    trical_wide_t bias[4];
     /* factors by which the shape and size terms are strengthened */
     trical_wide_t shape_boost;
     trical_wide_t size_boost;
@@ -1353,7 +1310,12 @@ typedef struct {
 } _prior_t;
 
 /* weights of the elements of theta in the Frobenius norm of G */
-static const unsigned char TRICAL_G_METRIC[6] = { 1u, 1u, 1u, 2u, 2u, 2u };
+static const trical_wide_t TRICAL_G_METRIC[10] = {
+    (trical_wide_t)1.0, (trical_wide_t)1.0, (trical_wide_t)1.0,
+    (trical_wide_t)2.0, (trical_wide_t)2.0, (trical_wide_t)2.0,
+    (trical_wide_t)0.0, (trical_wide_t)0.0, (trical_wide_t)0.0,
+    (trical_wide_t)0.0
+};
 
 /*
 Sets the size term of `prior` for a solution whose centre is (near) `c`:
@@ -1361,66 +1323,66 @@ Sets the size term of `prior` for a solution whose centre is (near) `c`:
 */
 /* @implements REQ-FIT-014 */
 static void _prior_size(_prior_t *prior, const trical_wide_t c[3]) {
-    const trical_wide_t root = trical_sqrt((trical_wide_t)3.0);
-    const trical_wide_t kappa = prior->kappa;
-    const trical_wide_t two_kappa = (trical_wide_t)2.0 * kappa;
+    /* 1 / sqrt(3) */
+    const trical_wide_t root = (trical_wide_t)0.57735026918962576451;
+    const trical_wide_t kappa = prior->kappa * root;
+    const trical_wide_t x = kappa * c[0];
+    const trical_wide_t y = kappa * c[1];
+    const trical_wide_t z = kappa * c[2];
 
-    prior->size[0] = ((kappa * c[0] * c[0]) + (trical_wide_t)1.0) / root;
-    prior->size[1] = ((kappa * c[1] * c[1]) + (trical_wide_t)1.0) / root;
-    prior->size[2] = ((kappa * c[2] * c[2]) + (trical_wide_t)1.0) / root;
-    prior->size[3] = (two_kappa * c[1] * c[2]) / root;
-    prior->size[4] = (two_kappa * c[0] * c[2]) / root;
-    prior->size[5] = (two_kappa * c[0] * c[1]) / root;
-    prior->size[6] = (two_kappa * c[0]) / root;
-    prior->size[7] = (two_kappa * c[1]) / root;
-    prior->size[8] = (two_kappa * c[2]) / root;
-    prior->size[9] = kappa / root;
+    prior->size[0] = (x * c[0]) + root;
+    prior->size[1] = (y * c[1]) + root;
+    prior->size[2] = (z * c[2]) + root;
+    prior->size[3] = (y + y) * c[2];
+    prior->size[4] = (x + x) * c[2];
+    prior->size[5] = (x + x) * c[1];
+    prior->size[6] = x + x;
+    prior->size[7] = y + y;
+    prior->size[8] = z + z;
+    prior->size[9] = kappa;
 }
 
 /*
 Sets up the prior of `instance` about its current solution, given the mean
-quadric basis `xi` of the measurements. Returns 0 on success, or -1 if the
-prior or current quadric is not an ellipsoid (which cannot happen unless
-something is corrupt).
+quadric basis `xi` of the measurements and the misfit `current` of that
+solution. Returns 0 on success, or -1 if the prior or current quadric is not
+an ellipsoid (which cannot happen unless something is corrupt).
 */
 /* @implements REQ-FIT-014 */
 static int _prior_init(const TRICAL_instance_t *instance,
-const trical_wide_t xi[10], _prior_t *prior, trical_wide_t centre[3]) {
+const trical_wide_t xi[10], const _trical_misfit_t *current, _prior_t *prior,
+trical_wide_t centre[3]) {
     const trical_wide_t *theta0 = instance->priv.quadric_prior;
     const trical_wide_t bias_range = (trical_wide_t)TRICAL_PRIOR_BIAS_RANGE;
     const trical_wide_t range2 = bias_range * bias_range;
     const trical_wide_t count = instance->priv.moments[0];
     trical_wide_t c0[3];
     trical_wide_t c[3];
-    trical_wide_t rho0;
-    trical_wide_t rho;
-    trical_wide_t trace0;
-    trical_wide_t trace;
+    trical_wide_t gamma0;
+    trical_wide_t gamma;
     trical_wide_t norm = (trical_wide_t)0.0;
-    trical_wide_t mt[10];
-    trical_wide_t nt[10];
-    trical_wide_t fit;
-    trical_wide_t gradient2;
+    _trical_misfit_t initial;
     trical_wide_t kappa;
     trical_wide_t beta;
     unsigned int i;
     int rc = -1;
 
-    if ((_ellipsoid(theta0, c0, &rho0, &trace0) == 0) &&
-            (_ellipsoid(instance->priv.quadric, c, &rho, &trace) == 0)) {
+    if ((_ellipsoid(theta0, c0, &gamma0) == 0) &&
+            (_ellipsoid(instance->priv.quadric, c, &gamma) == 0)) {
         (void)memcpy(centre, c, sizeof(c));
         prior->shape_boost = (trical_wide_t)1.0;
         prior->size_boost = (trical_wide_t)1.0;
 
-        for (i = 0u; i < 6u; i++) {
-            norm += (trical_wide_t)TRICAL_G_METRIC[i] * theta0[i] * theta0[i];
+        for (i = 0u; i < 10u; i++) {
+            prior->shape[i] = TRICAL_G_METRIC[i] * theta0[i];
+            norm += prior->shape[i] * theta0[i];
         }
-        norm = trical_sqrt(norm);
-        for (i = 0u; i < 6u; i++) {
-            prior->shape[i] = theta0[i] / norm;
+        norm = trical_rsqrt(norm);
+        for (i = 0u; i < 10u; i++) {
+            prior->shape[i] *= norm;
         }
 
-        kappa = trace0 / rho0;
+        kappa = gamma0 * (theta0[0] + theta0[1] + theta0[2]);
         prior->kappa = kappa;
         _prior_size(prior, c);
 
@@ -1435,20 +1397,18 @@ const trical_wide_t xi[10], _prior_t *prior, trical_wide_t centre[3]) {
         where Taubin's approximation breaks down (at the centre of the
         ellipsoid), give no weight.
         */
-        _trical_moment_product(instance->priv.moments, theta0, mt);
-        _trical_normalisation_product(xi, theta0, 0, nt);
-        fit = _dot10(theta0, mt);
-        gradient2 = _dot10(theta0, nt);
+        _trical_misfit(instance->priv.moments, xi, theta0, &initial);
 
         /* rounding can leave a perfect fit slightly negative */
-        if (fit < (trical_wide_t)0.0) {
-            fit = (trical_wide_t)0.0;
+        if (initial.fit < (trical_wide_t)0.0) {
+            initial.fit = (trical_wide_t)0.0;
         }
 
         beta = (trical_wide_t)0.0;
         prior->hold = (trical_wide_t)0.0;
-        if ((gradient2 > (trical_wide_t)0.0) && (fit >= (trical_wide_t)0.0)) {
-            trical_wide_t evidence2 = fit / gradient2;
+        if ((initial.gradient2 > (trical_wide_t)0.0) &&
+                (initial.fit >= (trical_wide_t)0.0)) {
+            trical_wide_t evidence2 = initial.fit / initial.gradient2;
             trical_wide_t excess = (trical_wide_t)0.0;
 
             for (i = 0u; i < 3u; i++) {
@@ -1508,17 +1468,11 @@ const trical_wide_t xi[10], _prior_t *prior, trical_wide_t centre[3]) {
                 }
 #endif
 
-                _trical_moment_product(instance->priv.moments,
-                                       instance->priv.quadric, mt);
-                _trical_normalisation_product(xi, instance->priv.quadric, 0,
-                                              nt);
-                fit = _dot10(instance->priv.quadric, mt);
-                gradient2 = _dot10(instance->priv.quadric, nt);
-
-                if (gradient2 > (trical_wide_t)0.0) {
+                if (current->gradient2 > (trical_wide_t)0.0) {
                     const trical_wide_t ratio =
-                        (fit > (trical_wide_t)0.0) ?
-                        (fit / gradient2) : (trical_wide_t)0.0;
+                        (current->fit > (trical_wide_t)0.0) ?
+                        (current->fit / current->gradient2) :
+                        (trical_wide_t)0.0;
 
                     best = (ratio * count) / (count - (trical_wide_t)9.0);
                     if (!(best > floor2)) {
@@ -1539,20 +1493,10 @@ const trical_wide_t xi[10], _prior_t *prior, trical_wide_t centre[3]) {
             }
         }
 
-        /* sqrt(beta) (G c0 + q) */
-        (void)memset(prior->bias, 0, sizeof(prior->bias));
-        prior->bias[0][0] = beta * c0[0];
-        prior->bias[0][5] = beta * c0[1];
-        prior->bias[0][4] = beta * c0[2];
-        prior->bias[0][6] = beta;
-        prior->bias[1][5] = beta * c0[0];
-        prior->bias[1][1] = beta * c0[1];
-        prior->bias[1][3] = beta * c0[2];
-        prior->bias[1][7] = beta;
-        prior->bias[2][4] = beta * c0[0];
-        prior->bias[2][3] = beta * c0[1];
-        prior->bias[2][2] = beta * c0[2];
-        prior->bias[2][8] = beta;
+        for (i = 0u; i < 3u; i++) {
+            prior->bias[i] = beta * c0[i];
+        }
+        prior->bias[3] = beta;
 
         rc = 0;
     }
@@ -1564,87 +1508,52 @@ const trical_wide_t xi[10], _prior_t *prior, trical_wide_t centre[3]) {
 /* @implements REQ-FIT-014 */
 static void _prior_product(const _prior_t *prior,
 const trical_wide_t theta[10], trical_wide_t y[10]) {
-    trical_wide_t projection = (trical_wide_t)0.0;
-    const trical_wide_t size = _dot10(prior->size, theta);
+    const trical_wide_t size = prior->size_boost * _dot10(prior->size, theta);
+    const trical_wide_t projection = _dot10(prior->shape, theta);
     unsigned int i;
     unsigned int j;
 
-    for (i = 0u; i < 6u; i++) {
-        projection += (trical_wide_t)TRICAL_G_METRIC[i] * prior->shape[i] *
-                      theta[i];
-    }
     for (i = 0u; i < 10u; i++) {
-        y[i] = prior->size_boost * size * prior->size[i];
-        if (i < 6u) {
-            y[i] += prior->shape_boost * (trical_wide_t)TRICAL_G_METRIC[i] *
-                    (theta[i] - (projection * prior->shape[i]));
+        y[i] = (size * prior->size[i]) +
+               (prior->shape_boost * ((TRICAL_G_METRIC[i] * theta[i]) -
+                                      (projection * prior->shape[i])));
+    }
+    for (i = 0u; i < 3u; i++) {
+        const unsigned char *index = TRICAL_Q_INDEX[i];
+        trical_wide_t bias = (trical_wide_t)0.0;
+
+        for (j = 0u; j < 4u; j++) {
+            bias += prior->bias[j] * theta[index[j]];
+        }
+        for (j = 0u; j < 4u; j++) {
+            y[index[j]] += bias * prior->bias[j];
         }
     }
-    for (j = 0u; j < 3u; j++) {
-        const trical_wide_t bias = _dot10(prior->bias[j], theta);
-
-        for (i = 0u; i < 10u; i++) {
-            y[i] += bias * prior->bias[j][i];
-        }
-    }
-}
-
-/* Element (i, j) of the prior matrix Q */
-/* @implements REQ-FIT-014 */
-static trical_wide_t _prior_element(const _prior_t *prior, unsigned int i,
-unsigned int j) {
-    trical_wide_t value = (prior->size_boost * prior->size[i] * prior->size[j]) +
-                          (prior->bias[0][i] * prior->bias[0][j]) +
-                          (prior->bias[1][i] * prior->bias[1][j]) +
-                          (prior->bias[2][i] * prior->bias[2][j]);
-
-    assert(j <= i);
-    if (i < 6u) {
-        trical_wide_t shape = -(trical_wide_t)TRICAL_G_METRIC[i] *
-            (trical_wide_t)TRICAL_G_METRIC[j] * prior->shape[i] *
-            prior->shape[j];
-
-        if (i == j) {
-            shape += (trical_wide_t)TRICAL_G_METRIC[i];
-        }
-        value += prior->shape_boost * shape;
-    }
-
-    return value;
 }
 
 /*
-The Rayleigh quotient theta' M theta / theta' N theta: an estimate of the
-variance of the measurement noise, if theta fits the measurements as well as
-an ellipsoid can. Zero if it is not positive.
+The Rayleigh quotient theta' M theta / theta' N theta of a solution with the
+given misfit: an estimate of the variance of the measurement noise, if theta
+fits the measurements as well as an ellipsoid can. Zero if it is not positive.
 */
 /* @implements REQ-FIT-015 */
-static trical_wide_t _quotient(const trical_wide_t *sums,
-const trical_wide_t xi[10], const trical_wide_t theta[10]) {
-    trical_wide_t mt[10];
-    trical_wide_t nt[10];
-    trical_wide_t fit;
-    trical_wide_t norm;
+static trical_wide_t _quotient(const _trical_misfit_t *misfit) {
+    const trical_wide_t norm = misfit->gradient2 + misfit->hyper;
 
-    _trical_moment_product(sums, theta, mt);
-    _trical_normalisation_product(xi, theta, 1, nt);
-    fit = _dot10(theta, mt);
-    norm = _dot10(theta, nt);
-
-    return ((fit > (trical_wide_t)0.0) && (norm > (trical_wide_t)0.0)) ?
-           (fit / norm) : (trical_wide_t)0.0;
+    return ((misfit->fit > (trical_wide_t)0.0) &&
+            (norm > (trical_wide_t)0.0)) ?
+           (misfit->fit / norm) : (trical_wide_t)0.0;
 }
 
 /*
-Works out, from the current solution, the two numbers that define the next
-eigenproblem (see _trical_refit): the noise correction `lambda` and the
-weight of the prior.
+Works out, from the misfit `current` of the current solution, the two numbers
+that define the next eigenproblem (see _trical_refit): the noise correction
+`lambda` and the weight of the prior.
 */
 /* @implements REQ-FIT-015 */
 static void _regularisation(const TRICAL_instance_t *instance,
-const trical_wide_t xi[10], const _prior_t *prior, trical_wide_t *lambda,
+const _trical_misfit_t *current, const _prior_t *prior, trical_wide_t *lambda,
 trical_wide_t *weight) {
-    const trical_wide_t *theta = instance->priv.quadric;
     const trical_wide_t count = instance->priv.moments[0];
     const trical_wide_t noise = _noise_assumed(instance);
     trical_wide_t limit;
@@ -1665,7 +1574,7 @@ trical_wide_t *weight) {
         limit = (trical_wide_t)4.0 * noise * noise;
     }
 
-    *lambda = _quotient(instance->priv.moments, xi, theta);
+    *lambda = _quotient(current);
     if (!(*lambda < limit)) {
         *lambda = limit;
     }
@@ -1722,6 +1631,8 @@ static int _factorise(const trical_wide_t *sums, const trical_wide_t xi[10],
 const _prior_t *prior, trical_wide_t lambda, trical_wide_t weight,
 trical_wide_t c[100], trical_wide_t *shift, unsigned int *budget) {
     const trical_wide_t scale = (trical_wide_t)1.0 / sums[0];
+    const trical_wide_t size = weight * prior->size_boost;
+    const trical_wide_t shape = weight * prior->shape_boost;
     unsigned int i;
     unsigned int j;
     unsigned int k;
@@ -1735,25 +1646,44 @@ trical_wide_t c[100], trical_wide_t *shift, unsigned int *budget) {
             *shift *= (trical_wide_t)10.0) {
         *budget -= 1u;
 
-        /* only the lower triangle is needed */
+        /*
+        M and the size and shape terms, each of these two being a vector times
+        itself but for the diagonal; only the lower triangle is needed
+        */
         for (i = 0u; i < 10u; i++) {
+            const unsigned char *index = TRICAL_M_INDEX[i];
+            const trical_wide_t m = TRICAL_XI_COEF[i] * scale;
+            const trical_wide_t s = size * prior->size[i];
+            const trical_wide_t g = prior->shape[i];
+
             for (j = 0u; j <= i; j++) {
-                c[(i * 10u) + j] =
-                    (((trical_wide_t)TRICAL_XI_COEF[i] *
-                      (trical_wide_t)TRICAL_XI_COEF[j]) *
-                     sums[TRICAL_M_INDEX[i][j]] * scale) +
-                    (weight * _prior_element(prior, i, j));
+                c[(i * 10u) + j] = (m * TRICAL_XI_COEF[j] * sums[index[j]]) +
+                                   ((s * prior->size[j]) -
+                                    (shape * (g * prior->shape[j])));
             }
-            c[(i * 10u) + i] += *shift;
+            c[(i * 10u) + i] += *shift + (shape * TRICAL_G_METRIC[i]);
         }
 
-        /* - lambda N_T (its terms are of the upper triangle) */
-        for (k = 0u; k < 30u; k++) {
-            c[((unsigned int)TRICAL_N_TERMS[k][1] * 10u) +
-              (unsigned int)TRICAL_N_TERMS[k][0]] -=
-                lambda * (trical_wide_t)TRICAL_N_TERMS[k][3] *
-                xi[TRICAL_N_TERMS[k][2]];
+        /*
+        The bias term and - lambda N_T: 4x4 matrices that apply to each row
+        of [G, q] alike (see TRICAL_Q_INDEX).
+        */
+        for (i = 0u; i < 4u; i++) {
+            for (j = 0u; j <= i; j++) {
+                const trical_wide_t value =
+                    (weight * prior->bias[i] * prior->bias[j]) -
+                    (((i == j) ? (trical_wide_t)4.0 : (trical_wide_t)2.0) *
+                     lambda * xi[TRICAL_Q_INDEX[i][j]]);
+
+                for (k = 0u; k < 3u; k++) {
+                    const unsigned int p = TRICAL_Q_INDEX[k][i];
+                    const unsigned int q = TRICAL_Q_INDEX[k][j];
+
+                    c[(p > q) ? ((p * 10u) + q) : ((q * 10u) + p)] += value;
+                }
+            }
         }
+
         /* - lambda (xi e' + e xi') */
         for (j = 0u; j < 3u; j++) {
             for (i = j; i < 10u; i++) {
@@ -1925,11 +1855,11 @@ One step of the fit: finds the unit vector theta that makes
     theta' (M - lambda N + w Q) theta
 
 smallest, where w Q is the prior about the current solution of `instance`
-(see _prior_t), and lambda is `correction`, or the Rayleigh quotient
-theta' M theta / theta' N theta of the current solution if `correction` is
-negative (in either case subject to the limits in _regularisation). That is
-an ordinary symmetric eigenproblem, solved by inverse iteration from the
-current solution.
+(see _prior_t) with misfit `current`, and lambda is `correction`, or the
+Rayleigh quotient theta' M theta / theta' N theta of the current solution if
+`correction` is negative (in either case subject to the limits in
+_regularisation). That is an ordinary symmetric eigenproblem, solved by
+inverse iteration from the current solution.
 
 `budget` is the number of matrix factorisations (the bulk of the work) that
 may still be made for this refit; the step fails rather than exceed it. That
@@ -1955,7 +1885,8 @@ the Cholesky factor of the matrix in `c`, the correction that was used in
 */
 /* @implements REQ-FIT-016 */
 static int _fit_step(const TRICAL_instance_t *instance,
-const trical_wide_t xi[10], trical_wide_t correction, _prior_t *prior,
+const trical_wide_t xi[10], const _trical_misfit_t *current,
+trical_wide_t correction, _prior_t *prior,
 trical_wide_t c[100],
 trical_wide_t theta[10], trical_wide_t centre[3], trical_wide_t a[9],
 trical_wide_t *lambda, trical_wide_t *weight, trical_wide_t *change,
@@ -1966,8 +1897,7 @@ trical_wide_t *shift, unsigned int *budget) {
     trical_wide_t base[3];
     trical_wide_t about[3];
     trical_wide_t found[3];
-    trical_wide_t rho;
-    trical_wide_t trace;
+    trical_wide_t gamma;
     trical_wide_t probe_shift = (trical_wide_t)0.0;
     unsigned int i;
     unsigned int attempt = 0u;
@@ -1976,9 +1906,9 @@ trical_wide_t *shift, unsigned int *budget) {
     int done = 0;
     int rc = -1;
 
-    if (_prior_init(instance, xi, prior, base) == 0) {
+    if (_prior_init(instance, xi, current, prior, base) == 0) {
         (void)memcpy(about, base, sizeof(about));
-        _regularisation(instance, xi, prior, lambda, weight);
+        _regularisation(instance, current, prior, lambda, weight);
         if (correction >= (trical_wide_t)0.0) {
             assert(correction < *lambda);
             *lambda = correction;
@@ -1995,7 +1925,7 @@ trical_wide_t *shift, unsigned int *budget) {
                 *change = _smallest_eigenvector(c, theta);
             }
             if (*change >= (trical_wide_t)0.0) {
-                if (_ellipsoid(theta, found, &rho, &trace) == 0) {
+                if (_ellipsoid(theta, found, &gamma) == 0) {
                     ellipsoid = 1;
                 }
             }
@@ -2025,8 +1955,8 @@ trical_wide_t *shift, unsigned int *budget) {
                     */
                     if ((_smallest_eigenvector(c, theta) >=
                          (trical_wide_t)0.0) &&
-                            (_trical_quadric_to_calibration(theta, found, a,
-                                                            NULL) == 0)) {
+                            (_trical_quadric_to_calibration(theta, found,
+                                                            a) == 0)) {
                         ellipsoid = 1;
                     }
                 }
@@ -2058,8 +1988,7 @@ trical_wide_t *shift, unsigned int *budget) {
             }
 
             if ((ellipsoid != 0) &&
-                    (_trical_quadric_to_calibration(theta, centre, a,
-                                                    NULL) == 0)) {
+                    (_trical_quadric_to_calibration(theta, centre, a) == 0)) {
                 rc = 0;
                 done = 1;
             } else if (attempt >= TRICAL_FIT_ATTEMPTS) {
@@ -2100,8 +2029,8 @@ int _trical_republish(TRICAL_instance_t *instance) {
     assert(instance != NULL);
 
     if ((instance->priv.started != 0u) &&
-            (_trical_quadric_to_calibration(instance->priv.quadric, centre, a,
-                                            NULL) == 0)) {
+            (_trical_quadric_to_calibration(instance->priv.quadric, centre,
+                                            a) == 0)) {
         int keep_bias = 0;
 
         /*
@@ -2144,6 +2073,8 @@ void _trical_refit(TRICAL_instance_t *instance) {
     trical_wide_t weight;
     trical_wide_t change;
     trical_wide_t shift;
+    _trical_misfit_t current;
+    _trical_misfit_t misfit;
     _prior_t prior;
     unsigned int i;
     unsigned int budget = TRICAL_FIT_BUDGET;
@@ -2222,21 +2153,24 @@ void _trical_refit(TRICAL_instance_t *instance) {
         /* begin a little below the shift that the last fit needed */
         shift = (trical_wide_t)instance->priv.shift / (trical_wide_t)10.0;
 
-        if (_fit_step(instance, xi, -(trical_wide_t)1.0, &prior, c, theta,
-                      centre, a, &lambda, &weight, &change, &shift,
+        _trical_misfit(instance->priv.moments, xi, instance->priv.quadric, &current);
+        if (_fit_step(instance, xi, &current, -(trical_wide_t)1.0, &prior, c,
+                      theta, centre, a, &lambda, &weight, &change, &shift,
                       &budget) == 0) {
-            fit_ok = 1;
-            if (lambda > (trical_wide_t)0.0) {
-                const trical_wide_t quotient = _quotient(instance->priv.moments,
-                                                         xi, theta);
+            const trical_wide_t correction = lambda;
+            trical_wide_t quotient;
 
-                if (quotient <
-                        ((trical_wide_t)TRICAL_CORRECTION_REPEAT * lambda)) {
-                    if (_fit_step(instance, xi, quotient, &prior, c, theta,
-                                  centre, a, &lambda, &weight, &change, &shift,
-                                  &budget) != 0) {
-                        fit_ok = 0;
-                    }
+            fit_ok = 1;
+            _trical_misfit(instance->priv.moments, xi, theta, &misfit);
+            quotient = _quotient(&misfit);
+            if (quotient <
+                    ((trical_wide_t)TRICAL_CORRECTION_REPEAT * correction)) {
+                if (_fit_step(instance, xi, &current, quotient, &prior, c,
+                              theta, centre, a, &lambda, &weight, &change,
+                              &shift, &budget) == 0) {
+                    _trical_misfit(instance->priv.moments, xi, theta, &misfit);
+                } else {
+                    fit_ok = 0;
                 }
             }
         }
@@ -2262,25 +2196,15 @@ void _trical_refit(TRICAL_instance_t *instance) {
             */
             /* @implements REQ-FIT-017 */
             if (count >= (trical_wide_t)TRICAL_NOISE_MIN_COUNT) {
-                trical_wide_t mt[10];
-                trical_wide_t nt[10];
-                trical_wide_t fit;
-                trical_wide_t norm_t;
+                /* rounding can leave a perfect fit slightly negative */
+                const trical_wide_t fit =
+                    (misfit.fit > (trical_wide_t)0.0) ?
+                    misfit.fit : (trical_wide_t)0.0;
                 trical_wide_t estimate = -(trical_wide_t)1.0;
 
-                _trical_moment_product(instance->priv.moments, theta, mt);
-                _trical_normalisation_product(xi, theta, 0, nt);
-                fit = _dot10(theta, mt);
-                norm_t = _dot10(theta, nt);
-
-                /* rounding can leave a perfect fit slightly negative */
-                if (!(fit > (trical_wide_t)0.0)) {
-                    fit = (trical_wide_t)0.0;
-                }
-
-                if (norm_t > (trical_wide_t)0.0) {
+                if (misfit.gradient2 > (trical_wide_t)0.0) {
                     /* nine parameters were fitted */
-                    estimate = trical_sqrt(((fit / norm_t) * count) /
+                    estimate = trical_sqrt(((fit / misfit.gradient2) * count) /
                                            (count - (trical_wide_t)9.0));
                     if (!(estimate > (trical_wide_t)TRICAL_NOISE_FLOOR)) {
                         estimate = (trical_wide_t)TRICAL_NOISE_FLOOR;
@@ -2310,23 +2234,22 @@ void _trical_refit(TRICAL_instance_t *instance) {
                     const trical_wide_t weaker =
                         (trical_wide_t)TRICAL_NOISE_WEAKER;
                     trical_wide_t g[10];
-                    trical_wide_t y[10];
                     trical_wide_t penalty;
 
                     _prior_product(&prior, theta, g);
                     penalty = _dot10(theta, g);
                     for (i = 0u; i < 10u; i++) {
                         g[i] = weight * (g[i] - (penalty * theta[i]));
-                        y[i] = g[i];
                     }
 
                     if (_factorise(instance->priv.moments, xi, &prior, lambda,
                                    weaker * weight, c, &shift, &budget) == 0) {
-                        trical_cholesky_solve(c, 10u, y);
+                        /* g' C_e^-1 g = |L^-1 g|^2 */
+                        trical_cholesky_forward(c, 10u, g);
 
                         if ((((trical_wide_t)1.0 - weaker) *
                              ((trical_wide_t)1.0 - weaker) *
-                             _dot10(g, y)) <
+                             _dot10(g, g)) <
                                 ((trical_wide_t)TRICAL_NOISE_MISFIT * fit)) {
                             instance->priv.noise_estimate = (float)estimate;
                         }
@@ -2360,46 +2283,68 @@ void _trical_refit(TRICAL_instance_t *instance) {
 }
 
 /*
+Sets `variance` to factor y' C^-1 y, where `c` is the Cholesky factor of C, if
+that is a number. Overwrites `y`.
+*/
+/* @implements REQ-FIT-020 */
+static void _variance_set(float *variance, trical_wide_t factor,
+const trical_wide_t c[100], trical_wide_t y[10]) {
+    trical_wide_t value;
+
+    trical_cholesky_forward(c, 10u, y);
+    value = factor * _dot10(y, y);
+
+    /* written so that a NaN leaves what was there in place */
+    if (value >= (trical_wide_t)0.0) {
+        *variance = (_wide_isfloat(value) != 0) ? (float)value : FLT_MAX;
+    }
+}
+
+/*
 _trical_variance
 Writes approximate variances of the elements of `state` to `variance`.
 
 To first order the covariance of the unit quadric vector theta is
     (s^2 theta' N_T theta / count) (M - lambda N)^+
 (cf. [1], eq. 67, with the weights replaced by their mean), where ^+ is the
-inverse on the complement of theta. This is propagated to the state through
-a numerical Jacobian of the quadric-to-calibration conversion.
+inverse on the complement of theta. The variance of an element of the state
+is that covariance between two copies of y, its derivatives with respect to
+theta. The state does not depend on the size of theta, so y is orthogonal to
+theta, and the inverse of the whole matrix C will do for ^+. With C = L L',
+y' C^-1 y = |L^-1 y|^2.
+
+The derivatives follow from gamma F(x) = |A (x - c)|^2 - 1 (see _ellipsoid).
+
+- The gradient G c + q is zero at the centre, so if theta changes by dtheta
+  then dc = -G^-1 (dG c + dq).
+
+- F(c) = -1 / gamma, so dgamma / gamma = gamma xi(c) . dtheta. As A^2 =
+  gamma G, that changes A by half as much; and the change of G by dA such that
+  dA A + A dA = gamma dG. Along the principal axes, where A = diag(d), the
+  latter is to divide element (j, k) of gamma dG by d[j] + d[k].
+
+- The scale matrix is I + D = R A but for a constant factor, and the rotation
+  R is held fixed, so d(I + D) = (I + D) A^-1 dA.
 */
 /* @implements REQ-FIT-018 */
 void _trical_variance(const TRICAL_instance_t *instance,
 float variance[TRICAL_STATE_DIM]) {
-#if TRICAL_WIDE_IS_FLOAT
-    const trical_wide_t step = (trical_wide_t)3e-3;
-#else
-    const trical_wide_t step = (trical_wide_t)1e-4;
-#endif
     trical_wide_t c[100];
     trical_wide_t xi[10];
-    trical_wide_t u[10];
-    trical_wide_t y[10];
-    trical_wide_t full[9];
-    trical_wide_t base_inverse[9];
     trical_wide_t centre[3];
-    trical_wide_t a[9];
-    trical_wide_t current[9];
-    float jac[TRICAL_STATE_DIM][10];
-    const trical_wide_t *theta;
+    trical_wide_t d[3];
+    trical_wide_t v[9];
+    trical_wide_t gamma;
     trical_wide_t count;
-    trical_wide_t norm_t;
-    trical_wide_t noise;
     trical_wide_t factor;
     trical_wide_t lambda;
     trical_wide_t weight;
     trical_wide_t shift;
+    _trical_misfit_t misfit;
     _prior_t prior;
     unsigned int i;
     unsigned int j;
     unsigned int k;
-    unsigned int side;
     unsigned int budget = TRICAL_FIT_BUDGET;
 
     assert((instance != NULL) && (variance != NULL));
@@ -2445,119 +2390,92 @@ float variance[TRICAL_STATE_DIM]) {
             (memcmp(instance->state, instance->priv.published,
                     sizeof(instance->state)) == 0)) {
         /* @implements REQ-FIT-020 */
-        theta = instance->priv.quadric;
+        const trical_wide_t *theta = instance->priv.quadric;
+        const trical_wide_t noise = _noise_assumed(instance);
+
         _trical_basis_mean(instance->priv.moments, xi);
         shift = (trical_wide_t)instance->priv.shift;
-        if (_prior_init(instance, xi, &prior, centre) == 0) {
-            _regularisation(instance, xi, &prior, &lambda, &weight);
+        _trical_misfit(instance->priv.moments, xi, theta, &misfit);
+        factor = (noise * noise * misfit.gradient2) / count;
+        if (_prior_init(instance, xi, &misfit, &prior, centre) == 0) {
+            _regularisation(instance, &misfit, &prior, &lambda, &weight);
             if ((_factorise(instance->priv.moments, xi, &prior, lambda, weight,
                             c, &shift, &budget) == 0) &&
-                    (_trical_quadric_to_calibration(theta, centre, a,
-                                                    base_inverse) == 0)) {
-                _trical_normalisation_product(xi, theta, 0, y);
-                norm_t = _dot10(theta, y);
-                noise = _noise_assumed(instance);
-                factor = (noise * noise * norm_t) / count;
-                if ((factor > (trical_wide_t)0.0) &&
-                        (_wide_isfinite(factor) != 0)) {
-                    int jac_ok = 1;
+                    (factor > (trical_wide_t)0.0) &&
+                    (_wide_isfinite(factor) != 0) &&
+                    (_principal_axes(theta, centre, &gamma, d, v) == 0)) {
+                trical_wide_t p[9];
+                trical_wide_t q[9];
+                trical_wide_t w[9];
+                trical_wide_t vt[9];
+                trical_wide_t x[9];
+                trical_wide_t y[10];
 
-                    /*
-                    The state is (origin + scale centre, R A - I) with
-                    A = gain a and R the rotation, held fixed:
-                    R A = (I + D) a0^-1 a, where a0 is the current a.
-                    */
+                /* the bias: -scale G^-1 (dG c + dq) */
+                for (i = 0u; i < 3u; i++) {
+                    w[i] = (gamma * (trical_wide_t)instance->priv.scale) /
+                           (d[i] * d[i]);
+                }
+                _similarity3(v, w, p);
+                for (i = 0u; i < 3u; i++) {
+                    (void)memset(y, 0, sizeof(y));
+                    for (j = 0u; j < 3u; j++) {
+                        const trical_wide_t g = p[(i * 3u) + j];
+
+                        for (k = 0u; k < 3u; k++) {
+                            y[TRICAL_Q_INDEX[j][k]] += g * centre[k];
+                        }
+                        y[6u + j] = g;
+                    }
+                    _variance_set(&variance[i], factor, c, y);
+                }
+
+                /*
+                The scale matrix: (I + D) A^-1 dA = P (W * (V' gamma dG V)) V',
+                where P = (I + D) V diag(1 / d), W = 1 / (d[j] + d[k]), and *
+                is by element. In element (i, j) of that, dG is multiplied by
+                z = V diag(p) W diag(v) V', p and v being row i of P and row j
+                of V.
+                */
+                _basis(centre, xi);
+                for (i = 0u; i < 9u; i++) {
+                    q[i] = (trical_wide_t)instance->state[3u + i] +
+                           (((i % 4u) == 0u) ? (trical_wide_t)1.0 :
+                            (trical_wide_t)0.0);
+                    w[i] = gamma / (d[i / 3u] + d[i % 3u]);
+                    vt[i] = v[((i % 3u) * 3u) + (i / 3u)];
+                }
+                _mul33(q, v, p);
+                for (i = 0u; i < 9u; i++) {
+                    p[i] /= d[i % 3u];
+                }
+
+                for (j = 0u; j < 3u; j++) {
+                    trical_wide_t right[9];
+
+                    for (k = 0u; k < 9u; k++) {
+                        x[k] = w[k] * v[(j * 3u) + (k % 3u)];
+                    }
+                    _mul33(x, vt, right);
+
                     for (i = 0u; i < 3u; i++) {
-                        for (j = 0u; j < 3u; j++) {
-                            const trical_wide_t diag =
-                                (i == j) ?
-                                (trical_wide_t)1.0 : (trical_wide_t)0.0;
+                        const unsigned int row = i * 3u;
+                        const trical_wide_t half = (trical_wide_t)0.5 * gamma *
+                                                   q[row + j];
+                        trical_wide_t z[9];
 
-                            current[(i * 3u) + j] =
-                                (trical_wide_t)instance->state[
-                                    3u + (i * 3u) + j] + diag;
+                        for (k = 0u; k < 9u; k++) {
+                            x[k] = v[k] * p[row + (k % 3u)];
                         }
-                    }
-                    _mul33(current, base_inverse, full);
+                        _mul33(x, right, z);
 
-                    /* numerical Jacobian of the state with respect to theta */
-                    for (k = 0u; k < 10u; k++) {
-                        trical_wide_t value[2][TRICAL_STATE_DIM];
-
-                        for (side = 0u; side < 2u; side++) {
-                            trical_wide_t perturbed[10];
-                            trical_wide_t product[9];
-
-                            (void)memcpy(perturbed, theta, sizeof(perturbed));
-                            perturbed[k] += (side != 0u) ? -step : step;
-
-                            if (_trical_quadric_to_calibration(
-                                    perturbed, centre, a, NULL) != 0) {
-                                jac_ok = 0;
-                                break;
-                            }
-                            _mul33(full, a, product);
-
-                            for (i = 0u; i < 3u; i++) {
-                                value[side][i] =
-                                    (trical_wide_t)instance->priv.scale *
-                                    centre[i];
-                            }
-                            for (i = 0u; i < 9u; i++) {
-                                value[side][3u + i] = product[i];
-                            }
+                        for (k = 0u; k < 10u; k++) {
+                            y[k] = half * xi[k];
                         }
-
-                        if (jac_ok != 0) {
-                            for (i = 0u; i < (unsigned int)TRICAL_STATE_DIM;
-                                    i++) {
-                                const trical_wide_t slope =
-                                    (value[0][i] - value[1][i]) /
-                                    ((trical_wide_t)2.0 * step);
-
-                                if (_wide_isfloat(slope) == 0) {
-                                    jac_ok = 0;
-                                    break;
-                                }
-                                jac[i][k] = (float)slope;
-                            }
+                        for (k = 0u; k < 9u; k++) {
+                            y[TRICAL_Q_INDEX[k / 3u][k % 3u]] += z[k];
                         }
-
-                        if (jac_ok == 0) {
-                            break;
-                        }
-                    }
-
-                    if (jac_ok != 0) {
-                        /*
-                        variance[i] = factor * jac[i] V jac[i]', with
-                        V = P C^-1 P and P = I - theta theta' (which projects
-                        theta out)
-                        */
-                        for (i = 0u; i < (unsigned int)TRICAL_STATE_DIM; i++) {
-                            trical_wide_t along = (trical_wide_t)0.0;
-                            trical_wide_t result;
-
-                            for (k = 0u; k < 10u; k++) {
-                                along += (trical_wide_t)jac[i][k] * theta[k];
-                            }
-                            for (k = 0u; k < 10u; k++) {
-                                u[k] = (trical_wide_t)jac[i][k] -
-                                       (along * theta[k]);
-                                y[k] = u[k];
-                            }
-                            trical_cholesky_solve(c, 10u, y);
-
-                            /* P y . u, and u is already orthogonal to theta */
-                            result = factor * _dot10(u, y);
-
-                            /* written so that a NaN leaves the default in place */
-                            if (result >= (trical_wide_t)0.0) {
-                                variance[i] =
-                                    (_wide_isfloat(result) != 0) ?
-                                    (float)result : FLT_MAX;
-                            }
-                        }
+                        _variance_set(&variance[3u + row + j], factor, c, y);
                     }
                 }
             }

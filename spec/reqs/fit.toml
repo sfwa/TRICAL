@@ -6,7 +6,7 @@ schema_version = 1
 id = "REQ-FIT-001"
 level = "HLR"
 title = "Order-independent monomial moments and quadric operator algebra"
-text = "The fit module shall maintain sufficient statistics of degree <= 4 monomials in wide precision, support exact coordinate origin shifts, and evaluate quadric basis means, moment matrix products, and Taubin/hyper-accurate normalization products."
+text = "The fit module shall maintain sufficient statistics of degree <= 4 monomials in wide precision, support exact coordinate origin shifts, and evaluate quadric basis means, moment matrix products, and the misfit of a quadric with its Taubin/hyper-accurate normalization."
 rationale = "Enables O(1) memory, order-independent hyper-accurate ellipsoid fitting matching batch maximum-likelihood accuracy."
 verification = ["test"]
 test_types = ["normal", "robustness"]
@@ -17,7 +17,7 @@ id = "REQ-FIT-002"
 level = "LLR"
 parent = "REQ-FIT-001"
 title = "Wide finiteness, float-representability, and small matrix/vector utilities"
-text = "_float_isfinite and _wide_isfinite shall inspect IEEE-754 exponent bits for the configured precision; _wide_isfloat shall verify finite representability in single precision; _dot10, _mul33, and _similarity3 shall compute 10-vector dot products, 3x3 products, and symmetric V diag(d) V^T forms."
+text = "_float_isfinite and _wide_isfinite shall inspect IEEE-754 exponent bits for the configured precision; _wide_isfloat shall verify finite representability in single precision; _dot10, _dot3, _cross3, _mul33, _gram33, and _similarity3 shall compute 10-vector and 3-vector dot products, cross products, 3x3 products A B and A^T A, and symmetric V diag(d) V^T forms."
 rationale = "Ensures safe numerical guards against NaN/Inf/float-overflow and exact symmetry of reconstructed SPD matrices."
 verification = ["test"]
 test_types = ["normal", "robustness"]
@@ -39,7 +39,7 @@ id = "REQ-FIT-004"
 level = "LLR"
 parent = "REQ-FIT-001"
 title = "Exact binomial translation of monomial sums"
-text = "_trical_moments_shift shall transform monomial sums of x into monomial sums of (x - delta) via exact trivariate binomial expansion."
+text = "_trical_moments_shift shall transform monomial sums of x into monomial sums of (x - delta) in place, one axis at a time, which is algebraically identical to the exact trivariate binomial expansion."
 rationale = "Permits recentering normalized coordinates near the data mean without re-reading past measurements."
 verification = ["test"]
 test_types = ["normal"]
@@ -49,9 +49,9 @@ spec_ref = "src/fit.c#_trical_moments_shift"
 id = "REQ-FIT-005"
 level = "LLR"
 parent = "REQ-FIT-001"
-title = "Quadric basis mean and implicit moment matrix-vector product"
-text = "_trical_basis_mean shall compute E[xi(x)] from the monomial sums; _trical_moment_product shall compute y = E[xi xi^T] theta directly from the 35 monomial sums and TRICAL_M_INDEX without materializing the 10x10 matrix."
-rationale = "Minimizes stack and arithmetic overhead while remaining algebraically identical to E[xi xi^T] theta."
+title = "Quadric basis, its mean, and implicit products with the moment matrix"
+text = "_basis shall evaluate xi(x) at a point; _trical_basis_mean shall compute E[xi(x)] from the monomial sums; _trical_moment_product shall compute y = E[xi xi^T] theta, and _trical_misfit (by way of _moment_form) the quadratic form theta^T E[xi xi^T] theta, directly from the 35 monomial sums without materializing the 10x10 matrix."
+rationale = "Minimizes stack and arithmetic overhead while remaining algebraically identical to products with E[xi xi^T]."
 verification = ["test"]
 test_types = ["normal"]
 spec_ref = "src/fit.c#_trical_basis_mean"
@@ -60,12 +60,12 @@ spec_ref = "src/fit.c#_trical_basis_mean"
 id = "REQ-FIT-006"
 level = "LLR"
 parent = "REQ-FIT-001"
-title = "Taubin and hyper-accurate normalization matrix-vector product"
-text = "_trical_normalisation_product shall compute y = N_T theta from the sparse upper-triangle term table TRICAL_N_TERMS and, when hyper is non-zero, add the second-order correction (xi e^T + e xi^T) theta."
+title = "Taubin and hyper-accurate normalization of a quadric"
+text = "_trical_misfit shall compute theta^T N_T theta, the mean squared gradient of the quadric over the measurements, from the first and second moments in xi, and separately the second-order correction theta^T (xi e^T + e xi^T) theta."
 rationale = "Eliminates second-order algebraic noise bias in ellipsoid fitting per Kanatani's hyper-accurate renormalization."
 verification = ["test"]
 test_types = ["normal"]
-spec_ref = "src/fit.c#_trical_normalisation_product"
+spec_ref = "src/fit.c#_trical_misfit"
 
 [[requirement]]
 id = "REQ-FIT-007"
@@ -93,7 +93,7 @@ id = "REQ-FIT-009"
 level = "LLR"
 parent = "REQ-FIT-007"
 title = "Validated quadric-to-calibration extraction and ellipsoid centre solver"
-text = "_ellipsoid shall canonicalize trace sign, factor G via Cholesky, solve centre c = -G^-1 q, and reject non-positive or non-finite rho; _trical_quadric_to_calibration shall eigendecompose G, reject non-positive-definite, extreme-axis-ratio (> TRICAL_AXIS_RATIO_MAX), non-finite, or out-of-range-size ([TRICAL_SIZE_MIN, TRICAL_SIZE_MAX]) quadrics, and reconstruct SPD A and optional A^-1."
+text = "_ellipsoid shall scale theta to a unit trace of G (which also fixes its sign), reject G that is not positive definite by its leading principal minors, solve centre c = -G^-1 q from the cofactors of G, and reject non-positive or non-finite rho; _principal_axes shall eigendecompose gamma G and reject extreme-axis-ratio (> TRICAL_AXIS_RATIO_MAX), non-finite, or out-of-range-size ([TRICAL_SIZE_MIN, TRICAL_SIZE_MAX]) quadrics; _trical_quadric_to_calibration shall reconstruct SPD A from the principal axes."
 rationale = "Prevents degenerate quadrics (hyperboloids, cylinders, planes, needles, collapsed or huge surfaces) from ever becoming published calibrations."
 verification = ["test"]
 test_types = ["normal", "robustness"]
@@ -147,7 +147,7 @@ id = "REQ-FIT-014"
 level = "LLR"
 parent = "REQ-FIT-011"
 title = "Adaptive shape, size, and evidence-weighted bias prior construction"
-text = "_prior_size shall build the linearized ellipsoid size penalty about centre c; _prior_init shall construct shape, size, and evidence-weighted bias terms and compute prior->hold from the excess misfit between prior and current solutions; _prior_product and _prior_element shall evaluate Q theta and lower-triangle entries Q(i, j)."
+text = "_prior_size shall build the linearized ellipsoid size penalty about centre c; _prior_init shall construct shape, size, and evidence-weighted bias terms and compute prior->hold from the excess misfit between prior and current solutions; _prior_product shall evaluate Q theta."
 rationale = "Holds unobserved calibration directions firmly when data agree with the prior while releasing the bias prior rapidly when measurements contradict it."
 verification = ["test"]
 test_types = ["normal", "robustness"]
@@ -158,7 +158,7 @@ id = "REQ-FIT-015"
 level = "LLR"
 parent = "REQ-FIT-011"
 title = "Regularization scheduling, shifted Cholesky factorization, and inverse iteration"
-text = "_quotient shall compute the non-negative hyper-accurate Rayleigh quotient; _regularisation shall clamp lambda and compute noise/rounding-floored prior weight; _factorise shall form M - lambda N + weight Q + shift I and factor via Cholesky with decade shift escalation up to TRICAL_SHIFT_MAX within budget; _smallest_eigenvector shall run bounded inverse iteration [TRICAL_ITERATIONS_MIN, TRICAL_ITERATIONS_MAX] returning -1 on breakdown."
+text = "_quotient shall compute the non-negative hyper-accurate Rayleigh quotient from the misfit of a quadric; _regularisation shall clamp lambda and compute noise/rounding-floored prior weight; _factorise shall form the lower triangle of M - lambda N + weight Q + shift I and factor it via Cholesky with decade shift escalation up to TRICAL_SHIFT_MAX within budget; _smallest_eigenvector shall run bounded inverse iteration [TRICAL_ITERATIONS_MIN, TRICAL_ITERATIONS_MAX] returning -1 on breakdown."
 rationale = "Provides numerically robust, budget-bounded solution of the regularized generalized eigenproblem."
 verification = ["test"]
 test_types = ["normal", "robustness"]
@@ -211,8 +211,8 @@ spec_ref = "src/fit.c#_trical_variance"
 id = "REQ-FIT-020"
 level = "LLR"
 parent = "REQ-FIT-018"
-title = "Numerical Jacobian propagation of quadric covariance with defensive clamping"
-text = "_trical_variance shall factorize the regularized normal matrix, compute the noise-scaled covariance factor, form the central-difference numerical Jacobian of state with respect to quadric theta (aborting cleanly to defaults on non-ellipsoid perturbations or non-float slopes), project out theta, and write finite variances (clamping finite overflow to FLT_MAX and leaving defaults on negative/NaN results)."
+title = "Analytic propagation of quadric covariance with defensive clamping"
+text = "_trical_variance shall factorize the regularized normal matrix L L^T, compute the noise-scaled covariance factor, and evaluate the analytic derivatives y of each element of state with respect to quadric theta from its centre and principal axes (keeping the defaults if theta is not an acceptable ellipsoid or the factor is not positive and finite); _variance_set shall write the factor times |L^-1 y|^2 as the variance of that element (clamping results beyond single precision, infinity included, to FLT_MAX and keeping the default on NaN results)."
 rationale = "Produces calibrated variance estimates matching empirical Monte Carlo scatter while guaranteeing finite non-negative outputs under extreme conditions."
 verification = ["test"]
 test_types = ["normal", "robustness"]
