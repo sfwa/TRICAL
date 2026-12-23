@@ -170,12 +170,14 @@ void sensor_cal_step(const float raw[3], const float expected_field[3],
 |---|---|
 | `TRICAL_init(inst)` | Zeroes state and sets defaults (`field_norm = 1.0f`, `measurement_noise = 1e-6f`). |
 | `TRICAL_reset(inst)` | Clears learned sums and resets bias/scale to identity; preserves norm, noise setting, and count. |
+| `TRICAL_begin_session(inst)` | Resumes the same sensor and fit after a gap in the readings; keeps everything learned. |
 | `TRICAL_norm_set(inst, norm)` | Sets expected field magnitude in `[1e-12f, 1e12f]`; rescales any existing estimate. |
 | `TRICAL_norm_get(inst)` | Returns the configured field norm. |
 | `TRICAL_noise_set(inst, noise)` | Sets the initial assumed measurement noise standard deviation (`noise > 0`). |
 | `TRICAL_noise_get(inst)` | Returns the configured initial noise setting. |
 | `TRICAL_noise_estimate_get(inst)` | Returns the RMS residual distance of readings from the fitted ellipsoid (`0.0f` until estimated). |
 | `TRICAL_measurement_count_get(inst)` | Returns the count of valid (finite) measurements supplied to `TRICAL_estimate_update`. |
+| `TRICAL_information_get(inst, linearization, information, admitted)` | Computes how well the readings used so far constrain the bias and symmetric scale, as a packed 9×9 matrix. Returns `1` on success, `0` otherwise. |
 | `TRICAL_estimate_update(inst, raw, ref)` | Incorporates a raw reading and optional reference direction (`NULL` or `raw` if unavailable). |
 | `TRICAL_estimate_get(inst, bias, scale)` | Copies the 3-vector bias and 3×3 row-major scale error matrix `D`. |
 | `TRICAL_estimate_get_ext(inst, bias, scale, bias_var, scale_var)` | Same as `TRICAL_estimate_get`, plus approximate parameter variances. |
@@ -231,6 +233,13 @@ variances via a 10×10 Cholesky factorisation and analytic derivatives. That
 takes about 1.5 times as long as a refit on a Cortex-M; call it at telemetry
 rates, outside fast sensor loops.
 
+`TRICAL_information_get` takes about as long. It shows what the readings used so
+far say about the bias and the symmetric part of the scale, without the prior.
+The small eigenvalues of its 9×9 matrix belong to combinations of parameters
+that the readings barely constrain: four of the nine after a rotation about a
+single axis, for example, and none after a full tumble. The matrix describes
+geometry only, not noise; `TRICAL.h` defines the parameters and their order.
+
 **Outlier and glitch rejection.** `TRICAL_estimate_update` ignores:
 
 * non-finite measurements;
@@ -245,6 +254,10 @@ rates, outside fast sensor loops.
 
 Sustained multi-location out-of-range runs (256 samples) automatically restart
 estimation around the new readings while retaining the existing scale factors.
+
+After a gap in the readings, call `TRICAL_begin_session`. It drops a reading that
+is being held and ends any run of rejected ones, so that readings from before
+and after the gap do not confirm one another.
 
 ## Build instructions
 
@@ -318,28 +331,28 @@ Measured with Arm GNU Toolchain 14.3.1 (`-std=c99 -DNDEBUG`, plus
 call-chain bounds from `-fstack-usage -fcallgraph-info=su`, including
 conservative 16 B leaf bounds for `memcpy`, `memset`, and `memcmp`.
 `TRICAL_measurement_calibrate` uses 0 B stack on Cortex-M4F/M7 and 32 B on
-Cortex-M0+.
+Cortex-M0+; `TRICAL_information_get` uses at most 544 B.
 
 | Target & flags | Config | Flash (`.text` + `.rodata`) | `estimate_update` stack | `estimate_get_ext` stack | `norm_set` stack | `libm` calls |
 |---|---|---:|---:|---:|---:|---|
-| Cortex-M7 (`fpv5-d16`, `-Os`) | `double` | 13,620 B | 2,360 B | 2,256 B | 856 B | none |
-| Cortex-M7 (`fpv5-d16`, `-Os`) | `double`, `NO_LIBM` | 14,220 B | 2,412 B | 2,256 B | 908 B | none |
-| Cortex-M7 (`fpv5-d16`, `-Os`) | `float` | 12,848 B | 1,328 B | 1,232 B | 528 B | none |
-| Cortex-M7 (`fpv5-d16`, `-Os`) | `float`, `NO_LIBM` | 13,176 B | 1,352 B | 1,232 B | 552 B | none |
-| Cortex-M7 (`fpv5-d16`, `-O2`) | `double` | 15,684 B | 2,376 B | 2,272 B | 1,000 B | none |
-| Cortex-M7 (`fpv5-d16`, `-O2`) | `double`, `NO_LIBM` | 16,324 B | 2,440 B | 2,272 B | 1,064 B | none |
-| Cortex-M7 (`fpv5-d16`, `-O2`) | `float` | 15,736 B | 1,320 B | 1,256 B | 584 B | none |
-| Cortex-M7 (`fpv5-d16`, `-O2`) | `float`, `NO_LIBM` | 16,068 B | 1,344 B | 1,256 B | 608 B | none |
-| Cortex-M4F (`fpv4-sp-d16`, `-Os`) | `double` | 20,724 B | 2,624 B | 2,488 B | 1,104 B | `sqrt` |
-| Cortex-M4F (`fpv4-sp-d16`, `-Os`) | `double`, `NO_LIBM` | 21,292 B | 2,656 B | 2,488 B | 1,136 B | none |
-| Cortex-M4F (`fpv4-sp-d16`, `-Os`) | `float` | 12,912 B | 1,328 B | 1,232 B | 528 B | none |
-| Cortex-M4F (`fpv4-sp-d16`, `-Os`) | `float`, `NO_LIBM` | 13,248 B | 1,352 B | 1,232 B | 552 B | none |
-| Cortex-M0+ (no FPU, `-Os`) | `double`, `NO_LIBM` | 21,588 B | 2,632 B | 2,488 B | 1,096 B | none |
-| Cortex-M0+ (no FPU, `-Os`) | `float`, `NO_LIBM` | 15,936 B | 1,456 B | 1,344 B | 640 B | none |
+| Cortex-M7 (`fpv5-d16`, `-Os`) | `double` | 14,332 B | 2,384 B | 2,256 B | 880 B | none |
+| Cortex-M7 (`fpv5-d16`, `-Os`) | `double`, `NO_LIBM` | 14,932 B | 2,428 B | 2,256 B | 924 B | none |
+| Cortex-M7 (`fpv5-d16`, `-Os`) | `float` | 13,536 B | 1,328 B | 1,232 B | 528 B | none |
+| Cortex-M7 (`fpv5-d16`, `-Os`) | `float`, `NO_LIBM` | 13,864 B | 1,352 B | 1,232 B | 552 B | none |
+| Cortex-M7 (`fpv5-d16`, `-O2`) | `double` | 16,508 B | 2,376 B | 2,272 B | 1,000 B | none |
+| Cortex-M7 (`fpv5-d16`, `-O2`) | `double`, `NO_LIBM` | 17,148 B | 2,440 B | 2,272 B | 1,064 B | none |
+| Cortex-M7 (`fpv5-d16`, `-O2`) | `float` | 16,496 B | 1,320 B | 1,256 B | 584 B | none |
+| Cortex-M7 (`fpv5-d16`, `-O2`) | `float`, `NO_LIBM` | 16,828 B | 1,344 B | 1,256 B | 608 B | none |
+| Cortex-M4F (`fpv4-sp-d16`, `-Os`) | `double` | 21,636 B | 2,616 B | 2,488 B | 1,096 B | `sqrt` |
+| Cortex-M4F (`fpv4-sp-d16`, `-Os`) | `double`, `NO_LIBM` | 22,212 B | 2,648 B | 2,488 B | 1,128 B | none |
+| Cortex-M4F (`fpv4-sp-d16`, `-Os`) | `float` | 13,604 B | 1,328 B | 1,232 B | 528 B | none |
+| Cortex-M4F (`fpv4-sp-d16`, `-Os`) | `float`, `NO_LIBM` | 13,940 B | 1,352 B | 1,232 B | 552 B | none |
+| Cortex-M0+ (no FPU, `-Os`) | `double`, `NO_LIBM` | 22,468 B | 2,632 B | 2,488 B | 1,096 B | none |
+| Cortex-M0+ (no FPU, `-Os`) | `float`, `NO_LIBM` | 16,632 B | 1,456 B | 1,344 B | 640 B | none |
 
 With CMake `Release` (`-O3`), loop unrolling increases Cortex-M7 `double` code
-size to 28,308 B Flash (2,568 B `estimate_update` / 2,488 B `estimate_get_ext`
-static call-path stack; 3,128 B measured QEMU `mps2-an500` runtime stack
+size to 29,580 B Flash (2,568 B `estimate_update` / 2,488 B `estimate_get_ext`
+static call-path stack; 3,112 B measured QEMU `mps2-an500` runtime stack
 high-water mark).
 
 If refit latency or stack depth exceeds what an interrupt or fast sensor loop

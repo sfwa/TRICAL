@@ -34,11 +34,11 @@ fields. There is also no promise of bitwise-identical calibration estimates
 ### Covered
 
 - **Public C99 API** in [`include/TRICAL.h`](include/TRICAL.h):
-  - `TRICAL_init`, `TRICAL_reset`, `TRICAL_norm_set`, `TRICAL_norm_get`,
-    `TRICAL_noise_set`, `TRICAL_noise_get`, `TRICAL_noise_estimate_get`,
-    `TRICAL_measurement_count_get`, `TRICAL_estimate_update`,
-    `TRICAL_estimate_get`, `TRICAL_estimate_get_ext`, and
-    `TRICAL_measurement_calibrate`.
+  - `TRICAL_init`, `TRICAL_reset`, `TRICAL_begin_session`, `TRICAL_norm_set`,
+    `TRICAL_norm_get`, `TRICAL_noise_set`, `TRICAL_noise_get`,
+    `TRICAL_noise_estimate_get`, `TRICAL_measurement_count_get`,
+    `TRICAL_information_get`, `TRICAL_estimate_update`, `TRICAL_estimate_get`,
+    `TRICAL_estimate_get_ext`, and `TRICAL_measurement_calibrate`.
   - Public `TRICAL_instance_t` fields documented for caller access (`state[12]`
     layout: 3 bias entries followed by row-major 3×3 scale error `D`, so
     `calibrated = (I + D)(reading - bias)`).
