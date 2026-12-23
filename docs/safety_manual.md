@@ -93,8 +93,9 @@ outputs, source-to-object-code verification (DAL A), and formal SQA/SOI records.
     multiply-adds; periodic refits are bounded by `TRICAL_FIT_BUDGET` (`24`) Cholesky
     factorizations of a 10×10 matrix, `TRICAL_ITERATIONS_MAX` (`12`) inverse iterations,
     and `12` cyclic Jacobi sweeps per 3×3 eigendecomposition.
-  - `TRICAL_estimate_get_ext`: Performs one 10×10 Cholesky factorization and 20 perturbed
-    3×3 eigendecompositions for numerical Jacobian variance propagation; call from a
+  - `TRICAL_estimate_get_ext`: Performs one 10×10 Cholesky factorization (retried with a
+    larger shift if need be, within `TRICAL_FIT_BUDGET`), one 3×3 eigendecomposition, and 12
+    forward substitutions for analytic variance propagation; call from a
     background/telemetry rate task rather than a tight ISR loop.
 - **Zero Recursion & Zero Dynamic Dispatch:** Verified acyclic static call graph (`0`
   recursion cycles, `0` indirect function calls) by `sfwa-qa resources` and
@@ -119,13 +120,13 @@ outputs, source-to-object-code verification (DAL A), and formal SQA/SOI records.
     `12 B`, `8 B` respectively; conservative `16 B` upper bound applied to each).
   - Measured CI baseline (`libTRICALstatic.a`, `TRICAL_WIDE_TYPE=double`, Arm GNU 14.3.1,
     CMake Release `-O3` + target flags):
-    - Flash: `29,181 B` (budget `36,864 B`; `-Os` is `13,932 B`, `-O2` is `16,301 B`)
+    - Flash: `28,308 B` (budget `36,864 B`; `-Os` is `13,620 B`, `-O2` is `15,684 B`)
     - Static RAM: `0 B` (`.data = 0 B`, `.bss = 0 B`, `.noinit = 0 B`; budget `0 B`)
-    - Maximum single-function stack frame: `2,728 B` (`_trical_variance`; budget `3,584 B`)
-    - Worst-case static call-path stack depth: `3,296 B` (exact upper bound, `0`
+    - Maximum single-function stack frame: `2,160 B` (`_trical_variance`; budget `3,584 B`)
+    - Worst-case static call-path stack depth: `2,568 B` (exact upper bound, `0`
       unresolved external/indirect calls; budget `4,608 B`)
     - QEMU Cortex-M7 (`mps2-an500`, `DIV_0_TRP=1`, `UNALIGN_TRP=1`) runtime stack
-      high-water mark: `3,680 B` (budget `8,192 B`)
+      high-water mark: `3,128 B` (budget `8,192 B`)
   - Exact per-commit figures are continuously re-verified and recorded in
     `resources.json` and `target_svr.json`.
 
@@ -187,7 +188,7 @@ outputs, source-to-object-code verification (DAL A), and formal SQA/SOI records.
   - Four audited deviations are tracked in `docs/misra_deviations.toml`: `DEV-TRICAL-001`
     (external linkage of public C99 API entry points under Rule 8.7), `DEV-TRICAL-002`
     (intentional `memcmp` bit-pattern equality checks on contiguous floating-point state
-    and quadric arrays under Rule 21.16), `DEV-TRICAL-003` (external linkage of four
+    and quadric arrays under Rule 21.16), `DEV-TRICAL-003` (external linkage of five
     internal `src/fit.h` helpers for white-box unit tests under Rule 8.7), and
     `DEV-TRICAL-004` (`TRICAL_WIDE_CAT_` token pasting in `src/linalg.h` for compile-time
     `TRICAL_WIDE_TYPE` detection under Rule 20.10).
