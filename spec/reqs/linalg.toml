@@ -28,8 +28,8 @@ id = "REQ-LA-003"
 level = "LLR"
 parent = "REQ-LA-001"
 title = "In-place Cholesky factorization with non-positive and NaN rejection"
-text = "trical_cholesky shall factor a symmetric positive-definite n x n matrix in place into its lower-triangular factor L (reading only the lower triangle) and return 0 on success, or return -1 whenever any pivot is non-positive or NaN."
-rationale = "Provides numerically safe factorization for 3x3 quadric inversion and 10x10 shifted normal equations without undefined division or square root of negative pivots."
+text = "trical_cholesky shall factor a symmetric positive-definite n x n matrix in place into its lower-triangular factor L (reading only the lower triangle), storing the reciprocals of the diagonal elements of L in their place, and return 0 on success, or return -1 whenever any pivot is non-positive or NaN."
+rationale = "Provides numerically safe factorization of the 10x10 shifted normal equations without undefined division or square root of negative pivots, and triangular solves that need no divisions."
 verification = ["test"]
 test_types = ["normal", "robustness"]
 spec_ref = "src/linalg.h#trical_cholesky"
@@ -38,9 +38,9 @@ spec_ref = "src/linalg.h#trical_cholesky"
 id = "REQ-LA-004"
 level = "LLR"
 parent = "REQ-LA-001"
-title = "In-place Cholesky triangular system solve"
-text = "trical_cholesky_solve shall solve (L L^T) x = b in place via forward substitution (L y = b) followed by backward substitution (L^T x = y) for an n x n lower-triangular factor L."
-rationale = "Solves shifted 10x10 inverse-iteration steps, variance projection systems, and 3x3 ellipsoid centre equations deterministically in O(n^2) operations."
+title = "In-place forward substitution and Cholesky system solve"
+text = "trical_cholesky_forward shall solve L y = b in place via forward substitution, so that |y|^2 = b^T (L L^T)^-1 b, and trical_cholesky_solve shall solve (L L^T) x = b in place via the same forward substitution followed by backward substitution (L^T x = y), for an n x n lower-triangular factor L as stored by trical_cholesky."
+rationale = "Solves shifted 10x10 inverse-iteration steps and evaluates the quadratic forms of the variances and of the noise estimate's misfit test deterministically in O(n^2) operations."
 verification = ["test"]
 test_types = ["normal"]
 spec_ref = "src/linalg.h#trical_cholesky_solve"

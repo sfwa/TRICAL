@@ -158,14 +158,15 @@ const float measurement[3]) {
 
 /*
 Uses `measurement`, which is in the current cell if `in_cell` is non-zero:
-adds it to the running sums, unless its cell has had its quota. Returns
+adds it to the running sums (`scale` being the reciprocal of that of the
+normalised coordinates), unless its cell has had its quota. Returns
 non-zero if it was added and is from a different cell from the measurement
 before.
 */
 /* @implements REQ-EST-006 */
 static int _measurement_use(TRICAL_instance_t *instance,
-const float measurement[3], const float reference_field[3], int in_cell) {
-    const float scale = 1.0f / instance->priv.scale;
+const float measurement[3], const float reference_field[3], int in_cell,
+float scale) {
     float x[3];
     unsigned int i;
     int changed = 0;
@@ -233,11 +234,29 @@ const float measurement[3], const float reference_field[3], int in_cell) {
     return changed;
 }
 
-/* True if the caller has written to `state` since TRICAL last did. */
+/*
+True if the caller has written to `state` since TRICAL last did. This is all
+that most measurements from a sensor at rest take, so it compares the bits of
+the elements here rather than calling memcmp.
+*/
 /* @implements REQ-EST-003 */
 static int _state_written(const TRICAL_instance_t *instance) {
-    return (memcmp(instance->state, instance->priv.published,
-                   sizeof(instance->state)) != 0) ? 1 : 0;
+    uint32_t difference = 0u;
+    unsigned int i;
+
+    for (i = 0u; i < (unsigned int)TRICAL_STATE_DIM; i++) {
+        uint32_t current;
+        uint32_t published;
+
+        (void)memcpy((void *)&current, (const void *)&instance->state[i],
+                     sizeof(current));
+        (void)memcpy((void *)&published,
+                     (const void *)&instance->priv.published[i],
+                     sizeof(published));
+        difference |= current ^ published;
+    }
+
+    return (difference != 0u) ? 1 : 0;
 }
 
 /*
@@ -543,7 +562,7 @@ const float measurement[3], const float reference_field[3]) {
                                 instance->priv.candidate_reference : NULL;
 
                             changed = _measurement_use(instance,
-                                instance->priv.candidate, cref, 0);
+                                instance->priv.candidate, cref, 0, scale);
                             instance->priv.candidate_state = 0u;
 
                             in_cell = _cell_contains(instance, 0u,
@@ -564,7 +583,7 @@ const float measurement[3], const float reference_field[3]) {
                     if ((in_cell != 0) ||
                             (instance->priv.cell_count[0] == 0u)) {
                         if (_measurement_use(instance, measurement,
-                                             ref, in_cell) != 0) {
+                                             ref, in_cell, scale) != 0) {
                             changed = 1;
                         }
                     }
