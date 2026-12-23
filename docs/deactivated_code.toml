@@ -17,7 +17,7 @@ id = "DEACT-002"
 kind = "compile_option"
 symbol = "TRICAL_WIDE_IS_FLOAT"
 files = ["src/linalg.h", "src/fit.h", "src/fit.c"]
-rationale = "Compile-time predicate derived from `TRICAL_WIDE_TYPE` selecting single-precision (`sqrtf`, `FLT_EPSILON`, `1e-4` shift, `1e-8` tolerance, `3e-3` Jacobian step, float overflow check) vs double-precision (`sqrt`, `DBL_EPSILON`, `1e-6` shift, `1e-14` tolerance, `1e-4` Jacobian step, `FLT_MAX` conversion check, `TRICAL_NOISE_FLOOR^2` clamp) implementations."
+rationale = "Compile-time predicate derived from `TRICAL_WIDE_TYPE` selecting single-precision (`sqrtf`, `FLT_EPSILON`, `1e-4` shift, `1e-8` tolerance, float overflow check) vs double-precision (`sqrt`, `DBL_EPSILON`, `1e-6` shift, `1e-14` tolerance, `FLT_MAX` conversion check, `TRICAL_NOISE_FLOOR^2` clamp) implementations."
 verification = "Both branches (`TRICAL_WIDE_IS_FLOAT == 1` and `TRICAL_WIDE_IS_FLOAT == 0`) are independently compiled and verified to 100% structural + MC/DC coverage via the `default` and `wide-double` CI coverage matrix."
 
 [[entry]]

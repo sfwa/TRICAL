@@ -321,6 +321,23 @@ void matrix_of(Product product, trical_wide_t m[100]) {
     }
 }
 
+/* The symmetric matrix of the quadratic form `form` */
+template <typename Form>
+void matrix_of_form(Form form, trical_wide_t m[100]) {
+    for (int i = 0; i < 10; i++) {
+        for (int j = 0; j < 10; j++) {
+            trical_wide_t u[10] = { 0 }, v[10] = { 0 }, sum[10] = { 0 };
+
+            u[i] = 1;
+            v[j] = 1;
+            sum[i] += 1;
+            sum[j] += 1;
+            m[i * 10 + j] = static_cast<trical_wide_t>(
+                0.5 * (form(sum) - form(u) - form(v)));
+        }
+    }
+}
+
 void moment_matrix(const trical_wide_t sums[TRICAL_NUM_MOMENTS],
         trical_wide_t m[100]) {
     matrix_of([sums](const trical_wide_t *theta, trical_wide_t *y) {
@@ -333,8 +350,12 @@ void normalisation_matrix(const trical_wide_t sums[TRICAL_NUM_MOMENTS],
     trical_wide_t xi[10];
 
     _trical_basis_mean(sums, xi);
-    matrix_of([&xi, hyper](const trical_wide_t *theta, trical_wide_t *y) {
-        _trical_normalisation_product(xi, theta, hyper, y);
+    matrix_of_form([sums, &xi, hyper](const trical_wide_t *theta) {
+        _trical_misfit_t misfit;
+
+        _trical_misfit(sums, xi, theta, &misfit);
+        return static_cast<double>(misfit.gradient2) +
+               ((hyper != 0) ? static_cast<double>(misfit.hyper) : 0.0);
     }, n);
 }
 
@@ -342,11 +363,18 @@ void normalisation_matrix(const trical_wide_t sums[TRICAL_NUM_MOMENTS],
 TEST(Fit, MomentMatrix) {
     Random rng(23);
     const std::vector<Vec3> points = random_points(rng, 50, 0.8);
-    trical_wide_t sums[TRICAL_NUM_MOMENTS], m[100];
+    trical_wide_t sums[TRICAL_NUM_MOMENTS], m[100], form[100], mean_xi[10];
     double expected[100] = { 0 };
 
     accumulate(points, sums, Vec3{{ 0, 0, 0 }});
     moment_matrix(sums, m);
+    _trical_basis_mean(sums, mean_xi);
+    matrix_of_form([&sums, &mean_xi](const trical_wide_t *theta) {
+        _trical_misfit_t misfit;
+
+        _trical_misfit(sums, mean_xi, theta, &misfit);
+        return static_cast<double>(misfit.fit);
+    }, form);
 
     for (const Vec3 &p : points) {
         const double x[3] = { static_cast<float>(p[0]),
@@ -363,6 +391,7 @@ TEST(Fit, MomentMatrix) {
     }
     for (int i = 0; i < 100; i++) {
         EXPECT_NEAR(expected[i], m[i], 1e-5) << "entry " << i;
+        EXPECT_NEAR(expected[i], form[i], 1e-5) << "entry " << i;
     }
 }
 
@@ -457,7 +486,7 @@ TEST(Fit, QuadricRoundTrip) {
         const Vec3 c = {{ rng.normal(), rng.normal(), rng.normal() }};
         const Mat3 ata = support::mul(support::transpose(sensor.a), sensor.a);
         trical_wide_t ata_w[9], centre_w[3], quadric[10];
-        trical_wide_t centre_out[3], a_out[9], a_inverse[9];
+        trical_wide_t centre_out[3], a_out[9];
 
         for (int i = 0; i < 9; i++) {
             ata_w[i] = static_cast<trical_wide_t>(ata[i]);
@@ -483,23 +512,13 @@ TEST(Fit, QuadricRoundTrip) {
         }
 
         ASSERT_EQ(0, _trical_quadric_to_calibration(quadric, centre_out,
-                                                    a_out, a_inverse));
+                                                    a_out));
         for (int i = 0; i < 3; i++) {
             EXPECT_NEAR(c[i], centre_out[i], 100 * kEps);
         }
         /* sensor.a is symmetric positive definite, so it is recovered */
-        const Mat3 identity = support::identity();
-        for (int i = 0; i < 3; i++) {
-            for (int j = 0; j < 3; j++) {
-                double product = 0.0;
-                for (int k = 0; k < 3; k++) {
-                    product += static_cast<double>(a_out[i * 3 + k]) *
-                               a_inverse[k * 3 + j];
-                }
-                EXPECT_NEAR(sensor.a[i * 3 + j], a_out[i * 3 + j],
-                            100 * kEps);
-                EXPECT_NEAR(identity[i * 3 + j], product, 100 * kEps);
-            }
+        for (int i = 0; i < 9; i++) {
+            EXPECT_NEAR(sensor.a[i], a_out[i], 100 * kEps);
         }
     }
 }
@@ -516,8 +535,8 @@ TEST(Fit, QuadricToCalibrationIgnoresScale) {
         scaled[i] = static_cast<trical_wide_t>(-7.5) * quadric[i];
     }
 
-    ASSERT_EQ(0, _trical_quadric_to_calibration(quadric, c1, a1, nullptr));
-    ASSERT_EQ(0, _trical_quadric_to_calibration(scaled, c2, a2, nullptr));
+    ASSERT_EQ(0, _trical_quadric_to_calibration(quadric, c1, a1));
+    ASSERT_EQ(0, _trical_quadric_to_calibration(scaled, c2, a2));
     for (int i = 0; i < 3; i++) {
         EXPECT_NEAR(c1[i], c2[i], 10 * kEps);
     }
@@ -541,17 +560,15 @@ TEST(Fit, QuadricToCalibrationRejectsNonEllipsoids) {
     const trical_wide_t sphere[10] = { 1, 1, 1, 0, 0, 0, 0, 0, 0, -1 };
     trical_wide_t centre[3], a[9];
 
-    EXPECT_EQ(-1, _trical_quadric_to_calibration(hyperboloid, centre, a,
-                                                 nullptr));
-    EXPECT_EQ(-1, _trical_quadric_to_calibration(cylinder, centre, a,
-                                                 nullptr));
-    EXPECT_EQ(-1, _trical_quadric_to_calibration(plane, centre, a, nullptr));
-    EXPECT_EQ(-1, _trical_quadric_to_calibration(empty, centre, a, nullptr));
-    EXPECT_EQ(-1, _trical_quadric_to_calibration(needle, centre, a, nullptr));
-    EXPECT_EQ(-1, _trical_quadric_to_calibration(huge, centre, a, nullptr));
-    EXPECT_EQ(-1, _trical_quadric_to_calibration(tiny, centre, a, nullptr));
-    EXPECT_EQ(-1, _trical_quadric_to_calibration(zero, centre, a, nullptr));
-    EXPECT_EQ(0, _trical_quadric_to_calibration(sphere, centre, a, nullptr));
+    EXPECT_EQ(-1, _trical_quadric_to_calibration(hyperboloid, centre, a));
+    EXPECT_EQ(-1, _trical_quadric_to_calibration(cylinder, centre, a));
+    EXPECT_EQ(-1, _trical_quadric_to_calibration(plane, centre, a));
+    EXPECT_EQ(-1, _trical_quadric_to_calibration(empty, centre, a));
+    EXPECT_EQ(-1, _trical_quadric_to_calibration(needle, centre, a));
+    EXPECT_EQ(-1, _trical_quadric_to_calibration(huge, centre, a));
+    EXPECT_EQ(-1, _trical_quadric_to_calibration(tiny, centre, a));
+    EXPECT_EQ(-1, _trical_quadric_to_calibration(zero, centre, a));
+    EXPECT_EQ(0, _trical_quadric_to_calibration(sphere, centre, a));
 }
 
 /* Translating a quadric moves its zero set */
@@ -572,8 +589,8 @@ TEST(Fit, QuadricTranslate) {
 
     /* the same ellipsoid, with its centre at centre - delta */
     trical_wide_t c[3], a[9], c0[3], a0[9];
-    ASSERT_EQ(0, _trical_quadric_to_calibration(quadric, c0, a0, nullptr));
-    ASSERT_EQ(0, _trical_quadric_to_calibration(moved, c, a, nullptr));
+    ASSERT_EQ(0, _trical_quadric_to_calibration(quadric, c0, a0));
+    ASSERT_EQ(0, _trical_quadric_to_calibration(moved, c, a));
     for (int i = 0; i < 3; i++) {
         EXPECT_NEAR(c0[i] - delta[i], c[i], 100 * kEps);
     }

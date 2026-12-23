@@ -171,7 +171,10 @@ static inline trical_wide_t trical_abs(trical_wide_t x) {
 trical_cholesky
 In-place Cholesky factorisation of the symmetric positive definite `n` x `n`
 matrix `a`. Only the lower triangle of `a` is read; on success it holds L
-such that L L^T = a (the strict upper triangle is left as it was).
+such that L L^T = a (the strict upper triangle is left as it was), but with
+the reciprocals of the diagonal elements of L in place of the elements
+themselves: that is how trical_cholesky_solve uses them, and a division costs
+as much as a dozen multiplications.
 
 Returns 0 on success, and -1 if `a` is not (numerically) positive definite,
 in which case its contents are unspecified.
@@ -196,7 +199,7 @@ static inline int trical_cholesky(trical_wide_t *a, unsigned int n) {
             break;
         }
         r = trical_rsqrt(d);
-        a[(j * n) + j] = d * r;
+        a[(j * n) + j] = r;
 
         for (i = j + 1u; i < n; i++) {
             trical_wide_t s = a[(i * n) + j];
@@ -212,6 +215,28 @@ static inline int trical_cholesky(trical_wide_t *a, unsigned int n) {
 }
 
 /*
+trical_cholesky_forward
+Forward substitution: solves L y = b in place, given the factor L produced by
+trical_cholesky in the lower triangle of `l`. On entry `x` holds b; on return
+it holds y, whose squared norm is b^T (L L^T)^-1 b.
+*/
+/* @implements REQ-LA-004 */
+static inline void trical_cholesky_forward(const trical_wide_t *l,
+unsigned int n, trical_wide_t *x) {
+    unsigned int i;
+    unsigned int k;
+
+    for (i = 0u; i < n; i++) {
+        trical_wide_t s = x[i];
+
+        for (k = 0u; k < i; k++) {
+            s -= l[(i * n) + k] * x[k];
+        }
+        x[i] = s * l[(i * n) + i];
+    }
+}
+
+/*
 trical_cholesky_solve
 Solves (L L^T) x = b in place, given the factor L produced by trical_cholesky
 in the lower triangle of `l`. On entry `x` holds b; on return it holds x.
@@ -222,15 +247,7 @@ unsigned int n, trical_wide_t *x) {
     unsigned int i;
     unsigned int k;
 
-    /* forward substitution: L y = b */
-    for (i = 0u; i < n; i++) {
-        trical_wide_t s = x[i];
-
-        for (k = 0u; k < i; k++) {
-            s -= l[(i * n) + k] * x[k];
-        }
-        x[i] = s / l[(i * n) + i];
-    }
+    trical_cholesky_forward(l, n, x);
 
     /* back substitution: L^T x = y */
     for (i = n; i > 0u; i--) {
@@ -240,7 +257,7 @@ unsigned int n, trical_wide_t *x) {
         for (k = row + 1u; k < n; k++) {
             s -= l[(k * n) + row] * x[k];
         }
-        x[row] = s / l[(row * n) + row];
+        x[row] = s * l[(row * n) + row];
     }
 }
 
@@ -258,23 +275,17 @@ is.
 /* @implements REQ-LA-005 */
 static inline void trical_eigen_sym3(const trical_wide_t a[9],
 trical_wide_t w[3], trical_wide_t v[9]) {
-    /* the three off-diagonal pairs, and the remaining index for each */
-    static const unsigned char pairs[3][3] = {
-        { 0u, 1u, 2u }, { 0u, 2u, 1u }, { 1u, 2u, 0u }
-    };
-    trical_wide_t m[9];
+    /* off-diagonal elements; m[i] is the one in neither row nor column i */
+    trical_wide_t m[3];
     unsigned int sweep;
     unsigned int i;
 
-    m[0] = a[0];
-    m[1] = a[1];
-    m[2] = a[2];
-    m[3] = a[1];
-    m[4] = a[4];
-    m[5] = a[5];
-    m[6] = a[2];
-    m[7] = a[5];
-    m[8] = a[8];
+    w[0] = a[0];
+    w[1] = a[4];
+    w[2] = a[8];
+    m[0] = a[5];
+    m[1] = a[2];
+    m[2] = a[1];
 
     v[0] = (trical_wide_t)1.0;
     v[1] = (trical_wide_t)0.0;
@@ -291,21 +302,24 @@ trical_wide_t w[3], trical_wide_t v[9]) {
     reach working precision, in single or double precision alike.
     */
     for (sweep = 0u; sweep < 12u; sweep++) {
-        trical_wide_t off = trical_abs(m[1]) + trical_abs(m[2]) +
-                            trical_abs(m[5]);
-        trical_wide_t diag = trical_abs(m[0]) + trical_abs(m[4]) +
-                             trical_abs(m[8]);
+        trical_wide_t off = trical_abs(m[2]) + trical_abs(m[1]) +
+                            trical_abs(m[0]);
+        trical_wide_t diag = trical_abs(w[0]) + trical_abs(w[1]) +
+                             trical_abs(w[2]);
 
         /* done once the off-diagonal part no longer registers */
         if ((diag + off) == diag) {
             break;
         }
 
-        for (i = 0u; i < 3u; i++) {
-            unsigned int p = pairs[i][0];
-            unsigned int q = pairs[i][1];
-            unsigned int r = pairs[i][2];
-            trical_wide_t apq = m[(p * 3u) + q];
+        for (i = 3u; i > 0u; i--) {
+            /* r is left out of the rotation in the plane of p and q */
+            const unsigned int r = i - 1u;
+            const unsigned int p =
+                (r == 0u) ? (unsigned int)1u : (unsigned int)0u;
+            const unsigned int q =
+                (r == 2u) ? (unsigned int)1u : (unsigned int)2u;
+            const trical_wide_t apq = m[r];
             trical_wide_t theta;
             trical_wide_t t;
             trical_wide_t c;
@@ -318,10 +332,10 @@ trical_wide_t w[3], trical_wide_t v[9]) {
             }
 
             /*
-            Rotation angle that zeroes m[p][q]: t = tan(angle) is the
-            smaller root of t^2 + 2 t theta - 1 = 0.
+            Rotation angle that zeroes the element (p, q): t = tan(angle) is
+            the smaller root of t^2 + 2 t theta - 1 = 0.
             */
-            theta = (m[(q * 3u) + q] - m[(p * 3u) + p]) / (apq + apq);
+            theta = (w[q] - w[p]) / (apq + apq);
             t = (trical_wide_t)1.0 /
                 (trical_abs(theta) +
                  trical_sqrt((theta * theta) + (trical_wide_t)1.0));
@@ -331,28 +345,22 @@ trical_wide_t w[3], trical_wide_t v[9]) {
             c = trical_rsqrt((t * t) + (trical_wide_t)1.0);
             s = t * c;
 
-            m[(p * 3u) + p] -= t * apq;
-            m[(q * 3u) + q] += t * apq;
-            m[(p * 3u) + q] = (trical_wide_t)0.0;
-            m[(q * 3u) + p] = (trical_wide_t)0.0;
+            w[p] -= t * apq;
+            w[q] += t * apq;
+            m[r] = (trical_wide_t)0.0;
 
-            tmp = m[(r * 3u) + p];
-            m[(r * 3u) + p] = (c * tmp) - (s * m[(r * 3u) + q]);
-            m[(r * 3u) + q] = (s * tmp) + (c * m[(r * 3u) + q]);
-            m[(p * 3u) + r] = m[(r * 3u) + p];
-            m[(q * 3u) + r] = m[(r * 3u) + q];
+            /* elements (r, p) and (r, q) */
+            tmp = m[q];
+            m[q] = (c * tmp) - (s * m[p]);
+            m[p] = (s * tmp) + (c * m[p]);
 
-            for (k = 0u; k < 3u; k++) {
-                tmp = v[(k * 3u) + p];
-                v[(k * 3u) + p] = (c * tmp) - (s * v[(k * 3u) + q]);
-                v[(k * 3u) + q] = (s * tmp) + (c * v[(k * 3u) + q]);
+            for (k = 0u; k < 9u; k += 3u) {
+                tmp = v[k + p];
+                v[k + p] = (c * tmp) - (s * v[k + q]);
+                v[k + q] = (s * tmp) + (c * v[k + q]);
             }
         }
     }
-
-    w[0] = m[0];
-    w[1] = m[4];
-    w[2] = m[8];
 }
 
 /* 3x3 determinant */

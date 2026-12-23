@@ -443,6 +443,28 @@ void _trical_basis_mean(const trical_wide_t sums[TRICAL_NUM_MOMENTS],
 trical_wide_t xi[10]);
 
 /*
+How well a quadric theta fits the measurements, as three quadratic forms:
+the mean of F(x)^2 over the measurements, theta' M theta; the mean of
+|dF/dx|^2, theta' N_T theta; and what the second-order ("hyper") correction
+adds to that, 2 (e' theta) (xi' theta).
+*/
+typedef struct {
+    trical_wide_t fit;
+    trical_wide_t gradient2;
+    trical_wide_t hyper;
+} _trical_misfit_t;
+
+/*
+_trical_misfit
+Evaluates how well the quadric `theta` fits the measurements whose sums are
+`sums` and whose mean quadric basis is `xi`.
+*/
+/* @implements REQ-FIT-001, REQ-FIT-005, REQ-FIT-006 */
+void _trical_misfit(const trical_wide_t sums[TRICAL_NUM_MOMENTS],
+const trical_wide_t xi[10], const trical_wide_t theta[10],
+_trical_misfit_t *misfit);
+
+/*
 _trical_moment_product
 y = M theta, where M = E[xi xi^T] is the mean moment matrix of the quadric
 basis.
@@ -450,17 +472,6 @@ basis.
 /* @implements REQ-FIT-001, REQ-FIT-005 */
 void _trical_moment_product(const trical_wide_t sums[TRICAL_NUM_MOMENTS],
 const trical_wide_t theta[10], trical_wide_t y[10]);
-
-/*
-_trical_normalisation_product
-y = N theta, where N is the Taubin normalisation matrix N_T = E[J J^T] (J
-being the Jacobian of xi with respect to x) for the measurements whose mean
-quadric basis is `xi` -- plus, if `hyper` is non-zero, the second-order
-("hyper") correction 2 S[xi e^T].
-*/
-/* @implements REQ-FIT-001, REQ-FIT-006 */
-void _trical_normalisation_product(const trical_wide_t xi[10],
-const trical_wide_t theta[10], int hyper, trical_wide_t y[10]);
 
 /*
 _trical_quadric_from_calibration
@@ -475,11 +486,10 @@ const trical_wide_t centre[3], trical_wide_t quadric[10]);
 _trical_quadric_to_calibration
 The inverse of the above, with A symmetric positive definite. Returns 0 on
 success, or -1 if `quadric` is not an ellipsoid of acceptable shape.
-`a_inverse` may be NULL.
 */
 /* @implements REQ-FIT-007, REQ-FIT-009 */
 int _trical_quadric_to_calibration(const trical_wide_t quadric[10],
-trical_wide_t centre[3], trical_wide_t a[9], trical_wide_t a_inverse[9]);
+trical_wide_t centre[3], trical_wide_t a[9]);
 
 /*
 _trical_quadric_translate

@@ -5,7 +5,7 @@
 [![Traceability](https://sfwa-qa.e76.ch/v1/sfwa/TRICAL/trace.svg)](https://sfwa-qa.e76.ch/sfwa/TRICAL)
 [![RAM](https://sfwa-qa.e76.ch/v1/sfwa/TRICAL/ram.svg)](https://sfwa-qa.e76.ch/sfwa/TRICAL)
 [![Stack](https://sfwa-qa.e76.ch/v1/sfwa/TRICAL/stack.svg)](https://sfwa-qa.e76.ch/sfwa/TRICAL)
-[![DOI](https://zenodo.org/badge/github/15094138.svg)](https://doi.org/10.5281/zenodo.25262644)
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25262644-007ec6)](https://doi.org/10.5281/zenodo.25262644)
 
 TRICAL is a real-time scale, bias, and alignment calibration library for
 tri-axial field sensors such as magnetometers and accelerometers.
@@ -67,8 +67,8 @@ hard-iron bias, 45° cold-start cap, and 2% 150–400 µT glitches; 10 seeds eac
 
 | Library | M4F size (Flash / RAM) | Calibrate (full fit) | Update (per sample) | 3D error (median, pass < 5%) |
 |---|---:|---:|---:|---:|
-| **TRICAL v2 (`float`)** | 11.9 KiB / 0.6 KiB | 0.21 ms | 32 µs | 0.15% (5/5) |
-| **TRICAL v2 (`double`)** | 17.4 KiB / 0.8 KiB | 3.30 ms | 436 µs | 0.15% (5/5) |
+| **TRICAL v2 (`float`)** | 11.1 KiB / 0.6 KiB | 0.11 ms | 20 µs | 0.15% (5/5) |
+| **TRICAL v2 (`double`)** | 18.3 KiB / 0.8 KiB | 1.99 ms | 306 µs | 0.15% (5/5) |
 | TRICAL v1 (UKF)\* | 1.0 KiB / 0.6 KiB | — | 378 µs | 3.84% (3/5) |
 | [NXP Sensor Fusion v7.2](https://github.com/BjarneBitscrambler/OrientationSensorFusion-ESP) | 6.5 KiB / 4.9 KiB | 2.80 ms | 18 µs | 3.34% (3/5) |
 | [ArduPilot `CompassCalibrator`](https://github.com/ArduPilot/ardupilot) | 8.8 KiB / 4.8 KiB† | 224 ms | — (one-shot) | 1.59% (3/5) |
@@ -76,8 +76,10 @@ hard-iron bias, 45° cold-start cap, and 2% 150–400 µT glitches; 10 seeds eac
 | [Magnetometer-calibration](https://github.com/michal34512/Magnetometer-calibration) | 8.9 KiB / 204 KiB† | 291 ms | — (batch) | 0.69% (3/5) |
 
 Per-sample update is averaged over the 2,000-sample 3D tumble (TRICAL v2 refits
-every 8 novel samples, ~250 fits total, and drops to 1.8 µs at rest; NXP v7.2
-runs 3 fits over the same stream and takes 2.2 µs at rest). Applying a
+every 8 novel samples, ~250 fits total, and drops to 1.4 µs at rest; NXP v7.2
+runs 3 fits over the same stream and takes 2.2 µs at rest). TRICAL v2's times
+are from [`mcu-bench`](https://github.com/sfwa/mcu-bench); release 2.0.0, which
+the paper measures, takes 1.5–2 times as long per fit and per update. Applying a
 calibration takes 0.44 µs (74 cycles) for TRICAL v2, 0.46 µs for v1, 0.60 µs
 for NXP, and 10.6 µs for `Magnetometer-calibration`. `TRICAL_NO_LIBM=ON` adds
 0 B Flash and 0 cycles on hardware-FPU targets built with `-fno-math-errno`
@@ -225,8 +227,9 @@ when tracking a spatial field model.
 measurements from the fitted ellipsoid in measurement units. Values well above
 the sensor's intrinsic noise indicate time-varying interference or a changing
 ambient field. `TRICAL_estimate_get_ext` computes approximate parameter
-variances via a 10×10 Cholesky solve and numerical Jacobian; call it at
-telemetry rates, outside fast sensor loops.
+variances via a 10×10 Cholesky factorisation and analytic derivatives. That
+takes about 1.5 times as long as a refit on a Cortex-M; call it at telemetry
+rates, outside fast sensor loops.
 
 **Outlier and glitch rejection.** `TRICAL_estimate_update` ignores:
 
@@ -319,24 +322,24 @@ Cortex-M0+.
 
 | Target & flags | Config | Flash (`.text` + `.rodata`) | `estimate_update` stack | `estimate_get_ext` stack | `norm_set` stack | `libm` calls |
 |---|---|---:|---:|---:|---:|---|
-| Cortex-M7 (`fpv5-d16`, `-Os`) | `double` | 13,932 B | 2,824 B | 3,136 B | 976 B | none |
-| Cortex-M7 (`fpv5-d16`, `-Os`) | `double`, `NO_LIBM` | 14,404 B | 2,896 B | 3,160 B | 1,040 B | none |
-| Cortex-M7 (`fpv5-d16`, `-Os`) | `float` | 13,232 B | 1,536 B | 1,904 B | 568 B | none |
-| Cortex-M7 (`fpv5-d16`, `-Os`) | `float`, `NO_LIBM` | 13,476 B | 1,552 B | 1,912 B | 576 B | none |
-| Cortex-M7 (`fpv5-d16`, `-O2`) | `double` | 16,301 B | 2,800 B | 3,136 B | 952 B | none |
-| Cortex-M7 (`fpv5-d16`, `-O2`) | `double`, `NO_LIBM` | 17,349 B | 2,868 B | 3,164 B | 1,012 B | none |
-| Cortex-M7 (`fpv5-d16`, `-O2`) | `float` | 16,221 B | 1,536 B | 1,888 B | 560 B | none |
-| Cortex-M7 (`fpv5-d16`, `-O2`) | `float`, `NO_LIBM` | 16,949 B | 1,560 B | 1,904 B | 576 B | none |
-| Cortex-M4F (`fpv4-sp-d16`, `-Os`) | `double` | 19,072 B | 3,040 B | 3,264 B | 1,160 B | `sqrt` |
-| Cortex-M4F (`fpv4-sp-d16`, `-Os`) | `double`, `NO_LIBM` | 19,600 B | 3,096 B | 3,312 B | 1,208 B | none |
-| Cortex-M4F (`fpv4-sp-d16`, `-Os`) | `float` | 13,324 B | 1,536 B | 1,904 B | 568 B | none |
-| Cortex-M4F (`fpv4-sp-d16`, `-Os`) | `float`, `NO_LIBM` | 13,568 B | 1,552 B | 1,912 B | 576 B | none |
-| Cortex-M0+ (no FPU, `-Os`) | `double`, `NO_LIBM` | 19,816 B | 3,128 B | 3,328 B | 1,224 B | none |
-| Cortex-M0+ (no FPU, `-Os`) | `float`, `NO_LIBM` | 15,236 B | 1,704 B | 2,000 B | 704 B | none |
+| Cortex-M7 (`fpv5-d16`, `-Os`) | `double` | 13,620 B | 2,360 B | 2,256 B | 856 B | none |
+| Cortex-M7 (`fpv5-d16`, `-Os`) | `double`, `NO_LIBM` | 14,220 B | 2,412 B | 2,256 B | 908 B | none |
+| Cortex-M7 (`fpv5-d16`, `-Os`) | `float` | 12,848 B | 1,328 B | 1,232 B | 528 B | none |
+| Cortex-M7 (`fpv5-d16`, `-Os`) | `float`, `NO_LIBM` | 13,176 B | 1,352 B | 1,232 B | 552 B | none |
+| Cortex-M7 (`fpv5-d16`, `-O2`) | `double` | 15,684 B | 2,376 B | 2,272 B | 1,000 B | none |
+| Cortex-M7 (`fpv5-d16`, `-O2`) | `double`, `NO_LIBM` | 16,324 B | 2,440 B | 2,272 B | 1,064 B | none |
+| Cortex-M7 (`fpv5-d16`, `-O2`) | `float` | 15,736 B | 1,320 B | 1,256 B | 584 B | none |
+| Cortex-M7 (`fpv5-d16`, `-O2`) | `float`, `NO_LIBM` | 16,068 B | 1,344 B | 1,256 B | 608 B | none |
+| Cortex-M4F (`fpv4-sp-d16`, `-Os`) | `double` | 20,724 B | 2,624 B | 2,488 B | 1,104 B | `sqrt` |
+| Cortex-M4F (`fpv4-sp-d16`, `-Os`) | `double`, `NO_LIBM` | 21,292 B | 2,656 B | 2,488 B | 1,136 B | none |
+| Cortex-M4F (`fpv4-sp-d16`, `-Os`) | `float` | 12,912 B | 1,328 B | 1,232 B | 528 B | none |
+| Cortex-M4F (`fpv4-sp-d16`, `-Os`) | `float`, `NO_LIBM` | 13,248 B | 1,352 B | 1,232 B | 552 B | none |
+| Cortex-M0+ (no FPU, `-Os`) | `double`, `NO_LIBM` | 21,588 B | 2,632 B | 2,488 B | 1,096 B | none |
+| Cortex-M0+ (no FPU, `-Os`) | `float`, `NO_LIBM` | 15,936 B | 1,456 B | 1,344 B | 640 B | none |
 
 With CMake `Release` (`-O3`), loop unrolling increases Cortex-M7 `double` code
-size to 29,181 B Flash (3,032 B `estimate_update` / 3,296 B `estimate_get_ext`
-static call-path stack; 3,680 B measured QEMU `mps2-an500` runtime stack
+size to 28,308 B Flash (2,568 B `estimate_update` / 2,488 B `estimate_get_ext`
+static call-path stack; 3,128 B measured QEMU `mps2-an500` runtime stack
 high-water mark).
 
 If refit latency or stack depth exceeds what an interrupt or fast sensor loop
@@ -347,7 +350,9 @@ algorithm does not require fixed-rate or every-sample updates.
 
 Measured on an Intel Xeon @ 2.30 GHz (x86-64, GCC 13.3, `-O3 -DNDEBUG`) over
 200,000 simulated readings per scenario (bulk-loop averages without per-call
-clock overhead):
+clock overhead). The figures are those of release 2.0.0. Since then a refit has
+come to take about 40% less time, and `TRICAL_estimate_get_ext` about 90% less,
+measured on an Apple M4 Pro:
 
 | Operation | `double` | `float` | `double`, `NO_LIBM` | `float`, `NO_LIBM` |
 |---|---:|---:|---:|---:|
@@ -467,8 +472,8 @@ version 1. Key differences:
 * `TRICAL_instance_t` no longer stores `state_covariance`; its size is 840 B
   (`double`) or 568 B (`float`) instead of 636 B.
 * Average per-sample update cost is lower, while periodic refits take longer
-  and require up to ~3 KiB stack in `double` mode (~1.5 KiB in `float` mode).
-  Cortex-M4F `-Os` code size is ~18.6 KiB (`double`) or ~13.0 KiB (`float`)
+  and require up to ~2.6 KiB stack in `double` mode (~1.3 KiB in `float` mode).
+  Cortex-M4F `-Os` code size is ~20.2 KiB (`double`) or ~12.6 KiB (`float`)
   un-GC'd, compared to ~1.2 KiB in v1.
 * Added `TRICAL_reset`, `TRICAL_noise_estimate_get`, direct caller writes to
   `instance.state`, and the `TRICAL_NO_LIBM` build option.
